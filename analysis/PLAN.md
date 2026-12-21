@@ -44,6 +44,10 @@ The design is descriptive. No direction is hypothesized, and neither side is ass
 ### Hospital key
 - **Insurer side:** a provider group matches a hospital when one of its NPIs is among the 660 kept NPIs (ingest/validate_npis.py). TIN is a cross-check only.
 - **Test:** each provider group maps to at most one CCN, or it is flagged as system-wide.
+- **Campus rule (amendment after hand check round 1):** a CCN can cover several campuses. Where a hospital plan name carries a campus tag, or an insurer NPI is registered at another campus's address, only rows of the CCN's named campus are paired (`CAMPUS_RULES` in analysis/reconcile.py).
+  - Only 050382 (Emanate Health Inter-Community) needs the rule. Its "Ich" rows (the CCN's named hospital) stay in the primary. "Qvh" (Queen of the Valley, West Covina) rows and insurer NPI 1063441293 (registered in West Covina) are dropped for this CCN, in every match.
+  - No other CCN has campus-tagged plan names in any match. Scripps (SHCV, SHME, SHLJ, SHGH, SHEN), UC Davis, Salinas Valley and Dominican tags appear only on government, union, individual-market or unlabeled rows.
+  - Two other paired CCNs use NPIs registered at a second address. 050025 UC San Diego (Hillcrest and La Jolla) and 050168 St. Jude (Fullerton and a Brea site) have no campus tags and are left as they are.
 
 ### Insurer key (hospital side)
 - **Join:** `stg_prices` joins `int_facility_ccn` on `price_list_id` (distinct `ccn, price_list_id` where `is_usable`), never on `facility_id`.
@@ -60,8 +64,8 @@ The mapping of 396 payer/plan names is in ingest/bsc_plan_mapping_proposed.csv.
 | R1 (1341) | HMO |
 
 These labels never match:
-- EPN, which is Blue Shield's individual-market "Exclusive PPO Network", along with Covered California and IFP rows (individual market);
-- government programs (Medicare Advantage, Medi-Cal/Promise, TRICARE);
+- EPN, which is Blue Shield's individual-market "Exclusive PPO Network", along with Covered California, IFP and exchange rows (individual market). The stem "exchang" also catches truncated names such as "BLUE SHIELD VALUE EXCHANG" (amendment after hand check round 1);
+- government programs (Medicare Advantage, Medi-Cal/Promise, TRICARE). "MCR" is matched as a prefix, so MCRPPO, MCRHMO, MCRPOS and MCRSNP count as Medicare Advantage (amendment after hand check round 1);
 - behavioral health carve-outs.
 
 ### Service and rate-type key
@@ -73,7 +77,7 @@ These labels never match:
 - **Hospital side:**
   - `is_comparable_dollar = true`. Of 19,758 Blue Shield of California rows, 7,622 are comparable. Percent-of-charges, "other" and per-diem methodologies are not comparable dollar amounts.
   - Professional billing class excluded. Rows with unknown billing class are kept (202 of 695 primary rows, 29%); S7 excludes them.
-- **Setting (insurer):** DRGs `inpatient` or `both`; CPT codes `outpatient` or `both`.
+- **Setting (both sides, every row before pairing):** DRGs `inpatient` or `both`; CPT codes `outpatient` or `both`. A CPT pair never includes an inpatient-setting row. Hospital rows were added after hand check round 1 found an inpatient row in a CPT pair.
 - **Modifiers (insurer):** rows with modifier 26 or TC are excluded from the pairs and routed to Step 5.
 - **Expired insurer rates:** rates whose `expiration_date` is before 2026-12-01 are dropped; 9999-12-31 (evergreen) is kept.
 
@@ -116,9 +120,10 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 - **Reporting:** real agreement (exact + close) is reported next to the baseline, and as agreement above chance = real share minus baseline mean.
 - **S1:** the median-pair check is compared with its own baseline, computed the same way with the median pair rule.
 - *Why:* the closest-pair rule finds some agreement even between different hospitals, for example where fee-schedule rates look alike across hospitals. Without a baseline, part of the agreement would be chance.
-- **Pre-tag values on shuffled data only** (2026-12-21):
-  - closest pair: mean 0.134, 95% range 0.094–0.176;
-  - median pair: mean 0.108, 95% range 0.071–0.142.
+- **Pre-tag values on shuffled data only** (2026-12-21, after the round-1 fixes):
+  - closest pair: mean 0.137, 95% range 0.098–0.177;
+  - median pair: mean 0.113, 95% range 0.075–0.150.
+  - Before the fixes they were 0.134 (0.094–0.176) and 0.108 (0.071–0.142).
 - The single-shuffle pass rule in section 10 is unchanged.
 
 2. **Direction:** the median log ratio log(H / I) among pairs present on both sides, with a 95% bootstrap interval. The share of pairs with H > I is reported too.
@@ -177,14 +182,22 @@ Pairs routed here directly:
   - **Collapse criterion:** the exact + close share in the shuffled data is at most half of the synthetic known share and under 15%.
 - **Dry-run results (2026-12-21, seed 20261221; analysis/reconcile.py):**
   - Synthetic: PASS. The built-in mix (exact 0.318, close 0.236, different 0.243, very different 0.204) was recovered exactly, along with the one-side-only and rate-type cells.
-  - Shuffled: PASS. The exact + close share was 0.146, against a limit of 0.277 and 0.15; coverage was unchanged. The margin under 0.15 is small. The closest-pair rule finds some agreement by chance even between different hospitals, which is why S1 (median pair) matters.
-  - Under all primary rules there are 267 pairs on both sides from 39 hospitals, 71 hospital-only and 603 insurer-only cells, and 3 rate-type mismatches with a hospital cell. These differ slightly from section 12, which counted before the setting, modifier, expiry and date rules.
+  - Shuffled: PASS. Before the round-1 fixes the exact + close share was 0.146. After them it is 0.1496 (38 of 254), against a limit of 0.277 and 0.15; coverage was unchanged. One more agreeing pair would have failed the rule. The closest-pair rule finds some agreement by chance even between different hospitals, which is why the chance baseline and S1 exist.
+  - Under all primary rules, after the round-1 fixes: 254 pairs on both sides from 37 hospitals, 59 hospital-only and 616 insurer-only cells, and 3 rate-type mismatches with a hospital cell. Before the fixes: 267, 39, 71, 603.
+  - Other matches after the fixes (both sides): S2 523, S3 135, R1 225.
 - **Matching tests (guide Step 3):**
   - each provider group maps to at most one CCN, or is flagged as system-wide;
   - no professional rates in the pairs;
   - every pair is within the date window;
   - no per diem or percentage insurer rate is scored.
-- **Hand check (guide Step 3.5):** 50 primary pairs, stratified by service group and hospital system with a fixed seed, checked on matching keys only (hospital, NPI, NPPES name, network, hospital payer/plan name, product mapping, code, setting, billing class, modifier, file dates). Rates stay hidden before the tag; rate-level gold labels come after the tag, in Step 5.
+- **Hand check round 1** (seed 20261221; analysis/handcheck_round1.csv): 12 of 50 pairs failed, from 4 rule bugs, all fixed as amendments before the tag:
+  - MCRPPO rows (Medicare Advantage) mapped as PPO: 5 pairs;
+  - truncated "EXCHANG" individual-market names mapped as PPO: 2;
+  - an inpatient hospital row in a CPT pair: 1;
+  - two campuses of 050382 mixed: 4.
+
+  The other 38 were correct.
+- **Hand check round 2** (seed 20261222; analysis/handcheck_keys.csv): 50 fresh primary pairs (18 also drawn in round 1), stratified by service group and hospital system with a fixed seed, checked on matching keys only (hospital, NPI, NPPES name, network, hospital payer/plan name, product mapping, code, setting, billing class, modifier, file dates). Rates stay hidden before the tag; rate-level gold labels come after the tag, in Step 5.
 
 ## 11. Reporting and ethics
 

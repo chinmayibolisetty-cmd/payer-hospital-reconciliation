@@ -82,3 +82,20 @@ def test_chance_baseline_is_fixed_by_seed_and_low_on_unrelated_rates() -> None:
     b = chance_baseline(hospital, insurer, set(), seeds=range(1, 11))
     assert a.equals(b) and list(a.index) == list(range(1, 11))
     assert a.mean() < 0.3  # rates 1.5x apart only agree where a hospital keeps its own rates
+
+
+def test_setting_rule_applies_to_each_row() -> None:
+    from reconcile import setting_allowed
+    assert setting_allowed("45378", "outpatient") and setting_allowed("45378", "both")
+    assert not setting_allowed("45378", "inpatient")  # Eisenhower 45378 "both; inpatient" case
+    assert setting_allowed("807", "inpatient") and not setting_allowed("807", "outpatient")
+    assert not setting_allowed("85025", None)
+
+
+def test_campus_rule_for_050382() -> None:
+    from reconcile import CAMPUS_RULES, campus_dropped
+    assert campus_dropped("050382", "Qvh Ppo/Epo")
+    assert not campus_dropped("050382", "Ich Ppo/Epo")      # the CCN's named campus stays
+    assert not campus_dropped("050382", "Blue Shield PPO")  # untagged rows stay
+    assert not campus_dropped("050001", "Qvh Ppo/Epo")      # rule is per CCN
+    assert CAMPUS_RULES["050382"]["drop_npis"] == {"1063441293"}

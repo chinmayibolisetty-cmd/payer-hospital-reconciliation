@@ -62,3 +62,17 @@ def test_match_groups_follow_the_product_decision() -> None:
     assert MATCHES["1344 S3 strict PPO"] == {"PPO"}
     assert MATCHES["1344 primary"] < MATCHES["1344 S2 broader"]
     assert "other" not in set().union(*MATCHES.values())  # individual market (EPN) never matches
+
+
+@pytest.mark.parametrize("payer, plan, product", [
+    ("blue shield", "MCRPPO", "other"),   # Medicare Advantage written as a prefix (hand check round 1)
+    ("blue shield", "MCRHMO", "other"),
+    ("blue shield ppo", "BLUE SHIELD VALUE EXCHANG", "other"),  # truncated "exchange"
+])
+def test_hand_check_round1_regex_fixes(payer: str, plan: str, product: str) -> None:
+    assert classify(label_text(payer, None, plan), "Commercial")[0] == product
+
+
+def test_mcr_prefix_reason_and_ordinary_names_unchanged() -> None:
+    assert classify(label_text("blue shield", None, "MCRPPO"), "Commercial") == ("other", "government program")
+    assert classify(label_text("blue shield", None, "Blue Shield PPO"), "Commercial")[0] == "PPO"

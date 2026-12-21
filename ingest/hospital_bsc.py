@@ -34,12 +34,14 @@ BLUE_SHIELD = re.compile(r"blue ?shield|blue_shield|\bbsc\b|california physician
 # Other Blue plans: Anthem Blue Cross (Elevance) and BlueCard / "Blue Cross Blue Shield"
 # out-of-state plans. Their rates are not Blue Shield of California's.
 OTHER_BLUES = re.compile(r"blue ?cross|anthem|\bbcbs\b|blue ?card")
-GOVERNMENT = re.compile(r"medicare|\bmcr\b|mcare|medi-?cal|\bmc blue shield\b|promise|tricare|triwest"
+# "mcr" is matched as a prefix: hospital files write MCRPPO, MCRHMO for Medicare Advantage.
+GOVERNMENT = re.compile(r"medicare|\bmcr|mcare|medi-?cal|\bmc blue shield\b|promise|tricare|triwest"
                         r"|65 ?plus|\bdsnp\b|\bmapd?\b")
 OUT_OF_SCOPE = re.compile(r"behav")  # behavioral health carve-outs
 # Individual market: Covered California / IFP plans use their own networks (e.g. the
 # Exclusive PPO Network, EPN), not the small-group networks in files 1344 and 1341.
-INDIVIDUAL = re.compile(r"exchange|covered ?ca|\bifp\b|\bqhp\b|individual|(?<!non )(?<!non-)\bepn\b")
+# "exchang" (stem) also catches names cut short, e.g. "BLUE SHIELD VALUE EXCHANG".
+INDIVIDUAL = re.compile(r"exchang|covered ?ca|\bifp\b|\bqhp\b|individual|(?<!non )(?<!non-)\bepn\b")
 # Product matches per file (decision log 2026-12-21). Blue Shield's EPO uses its Full PPO
 # Network, so EPO and PPO/EPO rows match the PPO file in the primary analysis.
 MATCHES: dict[str, set[str]] = {

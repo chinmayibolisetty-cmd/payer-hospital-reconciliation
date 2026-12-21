@@ -303,7 +303,7 @@ generic blue shield payer,SVHMC HB BLUE SHIELD COMMERCIAL,Commercial,unclear,no 
 desert oasis health care medicare advantage,BLUE SHIELD MEDICARE ADVANTAGE DOHC [1050109],Medicare Advantage,other,government program,14,3,1
 blue shield,Blue Shield CA HMO,Commercial,HMO,one product named,14,13,1
 blue shiled of ca triwest,Blue Shield of CA TriWest Healthcare VA,Military/VA,other,government program,14,14,1
-blue shield ppo,BLUE SHIELD VALUE EXCHANG,Commercial,PPO,one product named,14,7,1
+blue shield ppo,BLUE SHIELD VALUE EXCHANG,Commercial,other,individual market (Covered California / IFP / EPN),14,7,1
 blue shield of california,Blue Shield HMO/PPO,Commercial,unclear,several products named: HMO/PPO,14,11,1
 blue shield of ca,Blue Shield Of CA Triwest,Military/VA,other,government program,14,14,1
 blue shield of ca,Blue Sheild Of CA Medicare,Medicare,other,government program,14,14,1
@@ -320,19 +320,19 @@ blue shield,Blue Shield CA SR/HMO,Commercial,HMO,one product named,13,10,1
 blue shield of va,Blue Shield of CA TriWest Healthcare VA,Military/VA,other,government program,13,13,1
 blue shield of california/uhc,Blue Shield/UHC,Commercial,unclear,no product named,13,1,1
 blue shield of ca triwest healthcare ccn,Blue Shield Of CA TriWest Healthcare Community Care Network Medicare,Medicare,other,government program,12,12,1
-blue shield,MCRPPO,Commercial,PPO,one product named,12,12,2
+blue shield,MCRPPO,Commercial,other,government program,12,12,2
 blue shield of ca,Commercial,Commercial,unclear,no product named,12,0,1
 blue shield,Value Network/IFP Benefit Other Commercial Plan,Commercial,other,individual market (Covered California / IFP / EPN),12,9,1
 anthem_blue_cross_blue_shield,MEDICARE,Medicare,excluded,other Blue plan,12,12,3
 blue shield,PHYSMETRICS [3010207],Commercial,unclear,no product named,12,12,1
 blue shield,BCBS BLUE CARD OUT OF STATE [3010205],Commercial,excluded,other Blue plan,12,12,1
 blue shield,PFFS,Commercial,unclear,no product named,12,12,2
-blue shield,MCRSNP,Commercial,unclear,no product named,12,12,2
+blue shield,MCRSNP,Commercial,other,government program,12,12,2
 blue shield of promise,Blue Sheild Of Promise Duals,Commercial,other,government program,12,12,1
-blue shield,MCRHMO,Commercial,HMO,one product named,12,12,2
+blue shield,MCRHMO,Commercial,other,government program,12,12,2
 blue shield ca,Commercial|DHMF,Commercial,unclear,no product named,12,12,1
 care 1st,Medicare|BlueShield Promise,Medicare,other,government program,12,9,1
-blue shield,MCRPOS,Commercial,unclear,no product named,12,12,2
+blue shield,MCRPOS,Commercial,other,government program,12,12,2
 blue shield,ALPHA CARE MED GROUP - BS [3010209],Commercial,unclear,no product named,12,12,1
 blue shield,LASALLE MED GROUP - BS [3010208],Commercial,unclear,no product named,12,12,1
 blue shield ca,Medicare|Promise,Medicare,other,government program,12,9,1

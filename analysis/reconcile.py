@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -36,7 +37,19 @@ EXACT_DOLLARS = 1.0  # PLAN.md section 5: exact = within $1 ...
 EXACT_SHARE = 0.005  # ... or within 0.5% of the insurer rate (decision 7)
 SEED = 20261221  # fixed seed for every random draw before the tag
 HANDCHECK_N = 50
+# Hand-check draws: round 1 used SEED (analysis/handcheck_round1.csv); round 2 uses a new seed.
+HANDCHECK_SEED = 20261222
 COMPONENT_MODIFIERS = {"26", "TC"}  # decision 4: professional / technical component rows leave the pairs
+
+# Campus rules (hand check round 1). A CCN can cover several campuses; hospital plan names may
+# carry a campus tag and insurer NPIs may be registered at another campus. Only rows of the
+# CCN's named campus are paired: untagged rows and rows tagged keep_tag stay; rows tagged with
+# a drop tag and insurer rows for drop_npis leave the pairs.
+CAMPUS_RULES: dict[str, dict] = {
+    # Emanate Health Inter-Community Hospital (ICH, Covina). QVH = Queen of the Valley campus,
+    # West Covina; NPI 1063441293 is registered at 1115 S Sunset Ave, West Covina.
+    "050382": {"keep_tag": "ich", "drop_tags": {"qvh"}, "drop_npis": {"1063441293"}},
+}
 
 SERVICE_GROUP = {
     "29881": "procedures", "45378": "procedures", "66984": "procedures",
@@ -138,12 +151,27 @@ def insurer_rows(network: str = "1344") -> tuple[pd.DataFrame, set[tuple[str, st
     no_component = ~modifiers.apply(lambda m: bool(COMPONENT_MODIFIERS & set(m)))
     expires = pd.to_datetime(frame["expiration_date"], errors="coerce")
     not_expired = expires.isna() | (expires >= TOC_DATE) | frame["expiration_date"].eq("9999-12-31")
-    frame = frame[setting_ok & no_component & not_expired].rename(columns={"billing_code": "code",
-                                                                           "negotiated_rate": "rate"})
+    other_campus = frame.apply(lambda r: r["npi"] in CAMPUS_RULES.get(r["ccn"], {}).get("drop_npis", set()), axis=1)
+    frame = frame[setting_ok & no_component & not_expired & ~other_campus].rename(
+        columns={"billing_code": "code", "negotiated_rate": "rate"})
     dollar = frame[frame["negotiated_type"].isin(hb.DOLLAR_TYPES)]
     other = frame[~frame["negotiated_type"].isin(hb.DOLLAR_TYPES)]
     rate_type_only = set(zip(other["ccn"], other["code"])) - set(zip(dollar["ccn"], dollar["code"]))
     return dollar, rate_type_only
+
+
+def setting_allowed(code: str, setting: str | None) -> bool:
+    """Decision 3, applied to every row on both sides: DRGs inpatient or both, CPT outpatient or both."""
+    return setting in (("inpatient", "both") if code in DRGS else ("outpatient", "both"))
+
+
+def campus_dropped(ccn: str, plan_name: str | None) -> bool:
+    """True if a hospital row is tagged with another campus of its CCN (CAMPUS_RULES)."""
+    rule = CAMPUS_RULES.get(ccn)
+    if rule is None or plan_name is None:
+        return False
+    words = set(re.findall(r"[a-z]+", str(plan_name).lower()))
+    return bool(words & rule["drop_tags"])
 
 
 def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True) -> pd.DataFrame:
@@ -168,6 +196,8 @@ def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True
     gap = (pd.to_datetime(frame["mrf_effective_date"]) - TOC_DATE).dt.days.abs() / DAYS_PER_MONTH
     keep = (frame["group"].isin(hb.MATCHES[match]) & frame["is_comparable_dollar"].astype(bool)
             & (frame["billing_class"] != "professional") & (gap <= WINDOW_MONTHS))
+    keep &= np.array([setting_allowed(c, st) for c, st in zip(frame["code"], frame["setting"])], dtype=bool)
+    keep &= np.array([not campus_dropped(c, pn) for c, pn in zip(frame["ccn"], frame["plan_name"])], dtype=bool)
     if not keep_unknown_billing:
         keep &= frame["billing_class"].notna()
     return frame[keep]
@@ -177,6 +207,22 @@ def hospital_table() -> pd.DataFrame:
     """Sample hospitals with system cluster and name."""
     return pd.read_parquet(hb.EXPORTS / "analysis_hospitals.parquet",
                            columns=["ccn", "hospital_name", "system_cluster_id", "is_kaiser"])
+
+
+MATCH_NETWORK = {"1344 primary": "1344", "1344 S2 broader": "1344", "1344 S3 strict PPO": "1344", "1341 R1 HMO": "1341"}
+
+
+def coverage_counts() -> pd.DataFrame:
+    """Cells on both sides, hospital only, insurer only, under all matching rules (counts only)."""
+    rows = []
+    for match, network in MATCH_NETWORK.items():
+        insurer, rate_type_only = insurer_rows(network)
+        hospital = hospital_rows(match)
+        i, h = set(zip(insurer["ccn"], insurer["code"])), set(zip(hospital["ccn"], hospital["code"]))
+        rows.append({"match": match, "both": len(i & h), "hospital only": len(h - i), "insurer only": len(i - h),
+                     "hospitals on both": len({c for c, _ in i & h}),
+                     "rate-type mismatch": len((rate_type_only & h) - i)})
+    return pd.DataFrame(rows).set_index("match")
 
 
 # ---------------------------------------------------------------- hand check (keys only)
@@ -211,7 +257,7 @@ def join_distinct(values: pd.Series) -> str:
     return "; ".join(sorted({str(v) for v in values if pd.notna(v) and str(v) != ""}))
 
 
-def handcheck(out: Path = HANDCHECK_FILE) -> pd.DataFrame:
+def handcheck(out: Path = HANDCHECK_FILE, seed: int = HANDCHECK_SEED) -> pd.DataFrame:
     """Write 50 primary pairs with matching keys only. No rate column is selected."""
     insurer, _ = insurer_rows("1344")
     hospital = hospital_rows("1344 primary")
@@ -220,7 +266,7 @@ def handcheck(out: Path = HANDCHECK_FILE) -> pd.DataFrame:
     cells = pd.DataFrame(sorted(both), columns=["ccn", "code"])
     cells["service_group"] = cells["code"].map(SERVICE_GROUP)
     cells["system"] = cells["ccn"].map(hospitals["system_cluster_id"]).fillna(cells["ccn"])
-    draw = stratified_draw(cells)
+    draw = stratified_draw(cells, seed=seed)
 
     npi_names = pd.read_parquet(NPI_FILE, columns=["npi", "org_name"]).drop_duplicates("npi").set_index("npi")["org_name"]
     inventory = pd.read_parquet(INVENTORY, columns=["network_id", "network_name"]).dropna().drop_duplicates("network_id")
@@ -397,7 +443,7 @@ def dry_run() -> None:
     print(pd.DataFrame({"built in": expected, "recovered": recovered}).round(3).to_string())
     known = float(expected["exact"] + expected["close"])
     ok2, agree, coverage_same = shuffled_dry_run(known)
-    print(f"\nshuffled dry run: {'PASS' if ok2 else 'FAIL'}  (exact + close share {agree:.3f}; "
+    print(f"\nshuffled dry run: {'PASS' if ok2 else 'FAIL'}  (exact + close share {agree:.4f}; "
           f"needs <= {known / 2:.3f} and < 0.150; coverage unchanged: {coverage_same})")
 
     # Chance baseline (shuffled data only; real agreement is not computed here).
