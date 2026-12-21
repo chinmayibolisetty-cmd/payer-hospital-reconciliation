@@ -1,0 +1,74 @@
+"""Tests for analysis/reconcile.py on made-up rates only."""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
+from reconcile import (  # noqa: E402
+    agreement_shares, classify, closest_pair, median_pair, score_cells, shuffle_insurer,
+    stratified_draw, synthetic_dry_run,
+)
+
+
+@pytest.mark.parametrize("h, i, category", [
+    (100.9, 100.0, "exact"),        # within $1
+    (10050.0, 10000.0, "exact"),    # within 0.5% of the insurer rate
+    (10051.0, 10000.0, "close"),
+    (110.0, 100.0, "close"),        # r = 1.1 is close (inclusive)
+    (90.0, 100.0, "close"),
+    (89.0, 100.0, "different"),
+    (150.0, 100.0, "different"),    # r = 1.5 is different (inclusive)
+    (50.0, 100.0, "different"),
+    (151.0, 100.0, "very different"),
+    (49.0, 100.0, "very different"),
+])
+def test_categories_use_ratio_hospital_over_insurer(h: float, i: float, category: str) -> None:
+    assert classify(h, i) == category
+
+
+def test_exact_denominator_is_the_insurer_rate() -> None:
+    # I = 10,000, so the exact limit is 50.00. With H as the base the answers would flip.
+    assert classify(9950.2, 10000.0) == "exact"   # gap 49.8 <= 50.00 (H-based limit 49.75)
+    assert classify(10050.2, 10000.0) == "close"  # gap 50.2 > 50.00 (H-based limit 50.25)
+
+
+def test_pair_rules() -> None:
+    assert closest_pair([100.0, 300.0], [290.0, 1000.0]) == (300.0, 290.0)
+    assert median_pair([100.0, 300.0, 500.0], [200.0, 400.0]) == (300.0, 300.0)
+
+
+def test_score_cells_routes_one_side_and_rate_type() -> None:
+    hospital = pd.DataFrame({"ccn": ["A", "B", "C"], "code": ["470"] * 3, "rate": [100.0, 100.0, 100.0]})
+    insurer = pd.DataFrame({"ccn": ["A", "D"], "code": ["470"] * 2, "rate": [100.0, 100.0]})
+    cells = score_cells(hospital, insurer, rate_type_only={("C", "470"), ("E", "470")}).set_index("ccn")["category"]
+    assert cells.to_dict() == {"A": "exact", "B": "hospital only", "C": "rate-type mismatch", "D": "insurer only"}
+    shares = agreement_shares(cells.reset_index())
+    assert shares["exact"] == 1.0  # one-side and rate-type cells are not in the shares
+
+
+def test_shuffle_keeps_cells_and_rates_within_code() -> None:
+    insurer = pd.DataFrame({"ccn": list("ABCDE") * 2, "code": ["470"] * 5 + ["85025"] * 5,
+                            "rate": [float(x) for x in range(10)]})
+    shuffled = shuffle_insurer(insurer, seed=1)
+    for code in ("470", "85025"):
+        a, b = insurer[insurer.code == code], shuffled[shuffled.code == code]
+        assert set(a.ccn) == set(b.ccn) and sorted(a.rate) == sorted(b.rate)
+    assert not shuffled.sort_values(["code", "ccn"]).rate.tolist() == insurer.sort_values(["code", "ccn"]).rate.tolist()
+
+
+def test_stratified_draw_is_fixed_and_spreads_systems() -> None:
+    cells = pd.DataFrame({"ccn": [f"{n:03d}" for n in range(200)],
+                          "service_group": ["imaging"] * 100 + ["labs"] * 60 + ["inpatient"] * 40,
+                          "system": [f"S{n % 10}" for n in range(200)]})
+    a, b = stratified_draw(cells, n=20, seed=5), stratified_draw(cells, n=20, seed=5)
+    assert a.ccn.tolist() == b.ccn.tolist() and len(a) == 20
+    assert a.service_group.value_counts().to_dict() == {"imaging": 10, "labs": 6, "inpatient": 4}
+    assert a[a.service_group == "imaging"].system.value_counts().max() == 1
+
+
+def test_synthetic_dry_run_recovers_the_mix() -> None:
+    ok, expected, recovered = synthetic_dry_run()
+    assert ok and (expected - recovered).abs().max() <= 0.01

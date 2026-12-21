@@ -2,7 +2,7 @@
 
 Status: **draft for approval**. Reference: docs/guide.md, Step 4 (Step 3 for matching, Step 5 for causes).
 
-No insurer-vs-hospital rate comparison has been computed. Seen so far are counts only: rows, hospitals, codes, billing classes, negotiated types and settings on each side; which hospital x code cells exist on each side (section 12); hospital file dates; and the share of identical rate-set hashes between files 1344 and 1341. Items marked **[OPEN]** still need a decision, and section 13 gives a recommended default for each. Once the plan is approved it is committed and tagged `preregistration-v1`, and only then is any rate compared.
+No insurer-vs-hospital rate comparison has been computed. Seen so far are counts only: rows, hospitals, codes, billing classes, negotiated types and settings on each side; which hospital x code cells exist on each side (section 12); hospital file dates; and the share of identical rate-set hashes between files 1344 and 1341. All earlier open items were decided on 2026-12-21 (section 13). Once the plan is approved it is committed and tagged `preregistration-v1`, and only then is any rate compared.
 
 ## 1. Questions (guide, research questions 1 and 3)
 
@@ -29,7 +29,7 @@ The design is descriptive. No direction is hypothesized, and neither side is ass
 - **Unit: one hospital x service code x product cell (a pair).** That is a CCN, one of the 12 codes, and the product match of section 4: 1344 with PPO/EPO, or 1341 with HMO.
 - **Hospitals:** the 200 hospitals of the hospital project's primary model sample.
   - Kaiser (32 hospitals) is also reported as a separate group and excluded in S6. No Kaiser hospital has a cell on both sides in the primary match (section 12).
-  - Safety-net and rural hospitals are reported as separate groups (CLAUDE.md ethics rule). **[OPEN-1]** Definitions.
+  - Safety-net and rural hospitals are reported as separate groups (CLAUDE.md ethics rule), defined by the hospital project's `is_safety_net` and `is_rural`.
 - **Codes:** the 12 confirmed codes, in four service groups (decision log 2026-12-21):
 
 | Service group | Codes |
@@ -72,14 +72,14 @@ These labels never match:
   - Per diem and percentage rows are not scored as agreement or disagreement. They go to Step 5 as **rate-type mismatch** (section 5).
 - **Hospital side:**
   - `is_comparable_dollar = true`. Of 19,758 Blue Shield of California rows, 7,622 are comparable. Percent-of-charges, "other" and per-diem methodologies are not comparable dollar amounts.
-  - Professional billing class excluded. **[OPEN-2]** Whether rows with unknown billing class are kept.
-- **Setting:** **[OPEN-3]**.
-- **Modifiers:** **[OPEN-4]**.
-- **Expired insurer rates:** **[OPEN-5]**.
+  - Professional billing class excluded. Rows with unknown billing class are kept (202 of 695 primary rows, 29%); S7 excludes them.
+- **Setting (insurer):** DRGs `inpatient` or `both`; CPT codes `outpatient` or `both`.
+- **Modifiers (insurer):** rows with modifier 26 or TC are excluded from the pairs and routed to Step 5.
+- **Expired insurer rates:** rates whose `expiration_date` is before 2026-12-01 are dropped; 9999-12-31 (evergreen) is kept.
 
 ### Date window (guide: every pair has both sides from dates within a set window)
 - The insurer date is the TOC date, 2026-12-01. The hospital date is the file's `mrf_effective_date`.
-- **[OPEN-6]** The primary window.
+- **Primary window:** the hospital file's `mrf_effective_date` is within 12 months of 2026-12-01 (keeps 98% of primary hospital cells).
 - S4 tightens and loosens it.
 
 ## 5. Agreement categories (guide Step 4)
@@ -88,7 +88,7 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 
 | Category | Rule |
 |---|---|
-| **Exact** | abs(H − I) ≤ $1, or abs(H − I) ≤ 0.5% of I **[OPEN-7: denominator]** |
+| **Exact** | abs(H − I) ≤ $1, or abs(H − I) ≤ 0.5% of I |
 | **Close** | 0.9 ≤ r ≤ 1.1, and not exact |
 | **Different** | 0.5 ≤ r < 0.9, or 1.1 < r ≤ 1.5 |
 | **Very different** | r < 0.5 or r > 1.5 |
@@ -125,15 +125,15 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 | Service group | procedures (reference), imaging, labs, inpatient | 3 |
 | Hospital ownership | nonprofit (reference), for-profit, government (`ownership_group`) | 2 |
 | System vs. independent | in a system (`system_cluster_source` ahrq_system or corporate_parent) vs. independent | 1 |
-| File-age gap | absolute months between the hospital file's `mrf_effective_date` and 2026-12-01 **[OPEN-8: coding]** | 1 |
+| File-age gap | absolute months between the hospital file's `mrf_effective_date` and 2026-12-01, continuous, linear | 1 |
 | Multiple rates on either side | more than one distinct rate on either side of the cell | 1 |
 
    The guide's insurer and rate-type predictors are left out, because there is one insurer and only dollar rates are scored.
    - **Limits, stated in advance:**
      - There are 8 parameters for about 273 pairs from 41 hospitals (section 12).
      - Only 15 of the 200 sample hospitals are independent, so the system term may be estimated poorly. Its interval is reported, whatever its width.
-     - If the model does not converge or a category is empty, the rule is **[OPEN-9]**.
-5. **Significance:** intervals are reported rather than p-values. **[OPEN-10]**
+     - If the model does not converge or a category is empty: merge labs into imaging (both diagnostic); if it still fails, report the model as not estimable rather than change predictors.
+5. **Significance:** 95% intervals only; no p-values.
 
 ## 8. Sensitivity checks (named in advance, decided 2026-12-21)
 
@@ -145,9 +145,10 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 | S4 | Date window tighter and looser than the primary window | Timing is a benign cause of mismatch |
 | S5 | Exclude pairs whose hospital match rests only on Trilliant-only NPIs (441 of the 660 kept NPIs are Trilliant-only) | NPIs confirmed by the hospital's own file or the state files are stronger evidence |
 | S6 | Exclude Kaiser hospitals and stale hospital files (`is_stale_file`) | Kaiser mainly serves its own plan; stale files are a timing cause |
+| S7 | Exclude hospital rows with unknown billing class | An unknown billing class could hide professional fees |
 | R1 | 1341 HMO vs. hospital HMO rows, reported separately | Replication on a second product, largely the same contracts |
 
-Each check reports the same category shares and intervals as the primary analysis. The model is rerun for S1 and S2 only. **[OPEN-11]**
+Agreement shares and their intervals are rerun for every check, S1–S7 and R1. The predictors model is rerun only for S1 and S2 (S3 has too few pairs for 8 parameters).
 
 ## 9. Mismatch causes for Step 5 (guide Step 5; to be final before any labeling)
 
@@ -155,20 +156,24 @@ Rate-type mismatch; professional vs. facility; plan or network mismatch; timing;
 
 Pairs routed here directly:
 - rate-type mismatch cells (section 5);
-- insurer rows with modifiers, if excluded under OPEN-4 (professional vs. facility, or units).
+- insurer rows with modifier 26 or TC (professional vs. facility, or units).
 
 ## 10. Dry run and tests before the tag
 
 - **Synthetic:** hospital and insurer tables with known category shares, including multi-rate cells and rate-type mismatch cells. The comparison code must recover exactly the shares that were built in.
 - **Shuffled (guide Step 4.5):** randomly re-pair insurer rates across hospitals within each code. Then confirm that agreement collapses and that coverage counts are unchanged.
   - Only the shuffled shares are looked at. They describe broken pairs, not a result.
-  - **Collapse criterion: [OPEN-12]**.
+  - **Collapse criterion:** the exact + close share in the shuffled data is at most half of the synthetic known share and under 15%.
+- **Dry-run results (2026-12-21, seed 20261221; analysis/reconcile.py):**
+  - Synthetic: PASS. The built-in mix (exact 0.318, close 0.236, different 0.243, very different 0.204) was recovered exactly, along with the one-side-only and rate-type cells.
+  - Shuffled: PASS. The exact + close share was 0.146, against a limit of 0.277 and 0.15; coverage was unchanged. The margin under 0.15 is small. The closest-pair rule finds some agreement by chance even between different hospitals, which is why S1 (median pair) matters.
+  - Under all primary rules there are 267 pairs on both sides from 39 hospitals, 71 hospital-only and 603 insurer-only cells, and 3 rate-type mismatches with a hospital cell. These differ slightly from section 12, which counted before the setting, modifier, expiry and date rules.
 - **Matching tests (guide Step 3):**
   - each provider group maps to at most one CCN, or is flagged as system-wide;
   - no professional rates in the pairs;
   - every pair is within the date window;
   - no per diem or percentage insurer rate is scored.
-- **Hand check (guide Step 3.5):** 50 pairs across services. **[OPEN-13]** What may be seen before the tag.
+- **Hand check (guide Step 3.5):** 50 primary pairs, stratified by service group and hospital system with a fixed seed, checked on matching keys only (hospital, NPI, NPPES name, network, hospital payer/plan name, product mapping, code, setting, billing class, modifier, file dates). Rates stay hidden before the tag; rate-level gold labels come after the tag, in Step 5.
 
 ## 11. Reporting and ethics
 
@@ -213,9 +218,9 @@ Pairs routed here directly:
 - No Kaiser hospital has a cell on both sides in any match.
 - **Hospital file dates in the primary match** (344 hospital cells): 30% within 6 months of 2026-12-01, 98% within 12 months, all within 24 months. No stale files.
 
-## 13. Remaining [OPEN] items and recommended defaults
+## 13. Decisions on the formerly open items (all accepted as written, 2026-12-21)
 
-| # | Item | Recommended default | Why |
+| # | Item | Decision | Why |
 |---|---|---|---|
 | 1 | Safety-net and rural definitions | The hospital project's `is_safety_net` and `is_rural` | Same definitions as the hospital study, so the two projects line up |
 | 2 | Hospital rows with unknown billing class | Keep, if `is_comparable_dollar` | The hospital project already excludes professional revenue codes; dropping unknown would remove 202 of 695 comparable rows (29%) in the primary match |
@@ -231,3 +236,4 @@ Pairs routed here directly:
 | 12 | Shuffled-run collapse criterion | Exact + close share in the shuffled data is at most half of the synthetic known share and under 15% | Gives "collapse" a number in advance |
 | 13 | Hand check of 50 pairs before the tag | Keys only (hospital, NPI, TIN, code, product label, dates, billing class, negotiated type), rates hidden. Rate-level gold labels come after the tag, in Step 5 | Checks matching quality without seeing agreement |
 | 14 | Bootstrap details | 2,000 replicates, percentile intervals, systems from `system_cluster_id` | Same as the hospital project |
+| + | S7 (added) | Exclude hospital rows with unknown billing class; agreement shares only | Tests decision 2 |
