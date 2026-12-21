@@ -1,8 +1,13 @@
 """Check every NPI linked to the 200 primary-model hospitals against NPPES.
 
 NPPES is the CMS registry of NPIs. The hospital project's NPI lists mix hospitals with
-clinics, physician groups and other units, so each NPI is looked up and kept only if
-NPPES says it is an organization whose primary taxonomy is a hospital.
+clinics, physician groups, other units and other organizations' hospitals. An NPI is kept
+only if it passes two rules:
+
+1. Type: NPPES says it is an organization whose primary taxonomy is a hospital.
+2. Ownership: it belongs to the linked hospital (see decide_ownership).
+
+Unclear cases go to data/interim/npi_review.csv and are not kept.
 
 Responses are cached in data/cache/nppes/, one JSON file per NPI, and a cached NPI is
 never requested again. Delete a cache file to refresh it.
@@ -11,19 +16,24 @@ Usage: python ingest/validate_npis.py
 """
 
 import json
+import math
+import re
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import duckdb
 import pandas as pd
+from rapidfuzz import fuzz
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPORTS = ROOT / "data" / "from_hospital_project"
 CACHE_DIR = ROOT / "data" / "cache" / "nppes"
 OUT_FILE = ROOT / "data" / "interim" / "npi_validated.parquet"
+REVIEW_FILE = ROOT / "data" / "interim" / "npi_review.csv"
 
 API_URL = "https://npiregistry.cms.hhs.gov/api/?version=2.1&number={npi}"
 SECONDS_BETWEEN_REQUESTS = 0.3
@@ -37,6 +47,33 @@ ORGANIZATION = "NPI-2"  # NPI-1 is an individual person.
 HOSPITAL_TAXONOMIES = ("282N", "283X", "284")
 
 EXPECTED_HOSPITALS = 200
+
+# Lowest token-set similarity (0-1) that counts as the same name. Token-set similarity
+# ignores word order and extra words, so what is left to tolerate is spelling: 0.85 allows
+# about 3 different letters in 20 ("PERMANETE" for "PERMANENTE") but not a different word.
+# Set before any insurer data was seen.
+NAME_THRESHOLD = 0.85
+OWNED_KM = 1.0  # Same campus or across the street.
+REVIEW_KM = 3.0  # Near enough to be an off-campus site, too far to assume it.
+
+# Federal facilities are found by name only (organization name or other names). "VA" must
+# be its own word or start a known abbreviation. A bare "NAVY" is not enough: a
+# non-federal hospital has an NPI named for its Navy resource-sharing program.
+FEDERAL_NAME = re.compile(
+    r"\bVETE?RANS?\b|\bVA\b|\bVA(?:MC|HCS|CCHCS)\b|\bDEFENSE (?:FINANCE|HEALTH)\b"
+    r"|\bDEP(?:T|ARTMENT)\.? OF (?:THE )?(?:DEFENSE|ARMY|NAVY|AIR FORCE)\b"
+    r"|\bNAVAL (?:HOSPITAL|MEDICAL|HEALTH)|\bARMY (?:HOSPITAL|MEDICAL|COMMUNITY)"
+    r"|\bAIR FORCE\b|\bMILITARY\b|\bINDIAN HEALTH SERVICE\b|\bBUREAU OF PRISONS\b"
+)
+
+# Words that say what a hospital is, not which one. Dropped before comparing names, or
+# "X MEDICAL CENTER" and "Y MEDICAL CENTER" would look alike.
+GENERIC_WORDS = frozenset(
+    "THE OF AND AT FOR A INC LLC LP CORP CORPORATION HOSPITAL HOSPITALS MEDICAL CENTER"
+    " HEALTH HEALTHCARE CARE SYSTEM FOUNDATION COMMUNITY REGIONAL CAMPUS CLINIC CLINICS".split()
+)
+ABBREVIATIONS = {"ST": "SAINT", "CTR": "CENTER", "MED": "MEDICAL", "HOSP": "HOSPITAL"}
+DIRECTIONS = frozenset({"NORTH", "SOUTH", "EAST", "WEST", "N", "S", "E", "W"})
 
 # The hospital project's primary model 6.1 sample: acute care hospitals with a comparable
 # commercial rate for a quality-model service, a star rating, beds and county income.
@@ -128,7 +165,7 @@ def parse_response(npi: str, response: dict) -> dict:
     """Pull the fields we keep out of one NPPES response.
 
     An NPI that NPPES does not return (deactivated or never issued) gets empty fields,
-    so the keep rule flags it. Individuals' names are not stored.
+    so the type rule fails it. Individuals' names and addresses are not stored.
     """
     record = next((r for r in response["results"] if str(r["number"]) == npi), {})
     basic = record.get("basic", {})
@@ -137,16 +174,302 @@ def parse_response(npi: str, response: dict) -> dict:
         (a for a in record.get("addresses", []) if a.get("address_purpose") == "LOCATION"), {}
     )
     enumeration_type = record.get("enumeration_type")
+    is_organization = enumeration_type == ORGANIZATION
+    other_names = [o.get("organization_name") for o in record.get("other_names", [])]
     return {
         "npi": npi,
         "enumeration_type": enumeration_type,
         "org_name": basic.get("organization_name"),
+        "other_names": "; ".join(n for n in other_names if n) or None,
         "taxonomy_code": primary.get("code"),
         "taxonomy_description": primary.get("desc"),
+        "address": location.get("address_1") if is_organization else None,
+        "city": location.get("city") if is_organization else None,
+        "zip5": (location.get("postal_code") or "")[:5] or None if is_organization else None,
         "state": location.get("state"),
         "in_nppes": bool(record),
-        "keep_flag": keep_npi(enumeration_type, primary.get("code")),
+        "type_ok": keep_npi(enumeration_type, primary.get("code")),
     }
+
+
+# --- Ownership ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Site:
+    """A street address, with coordinates when known."""
+
+    address: str
+    zip5: str
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+@dataclass(frozen=True)
+class Hospital:
+    """What we know about a hospital without using Trilliant's directory match.
+
+    The directory's names and addresses are left out on purpose: they come from the same
+    match that attached the wrong NPIs, so they would confirm its mistakes.
+    """
+
+    name: str  # CMS name
+    location_names: tuple[str, ...] = ()  # location names in the hospital's own file
+    owner_names: tuple[str, ...] = ()  # legal owner in its own file, and health system
+    cities: tuple[str, ...] = ()
+    sites: tuple[Site, ...] = field(default=())
+
+
+def words(name: str) -> set[str]:
+    """Words of a name, uppercase, without punctuation or generic hospital words."""
+    cleaned = re.sub(r"[^A-Z0-9 ]", " ", name.upper().replace("'", ""))
+    expanded = {ABBREVIATIONS.get(w, w) for w in cleaned.split()}
+    return expanded - GENERIC_WORDS
+
+
+def name_similarity(left: Iterable[str], right: Iterable[str]) -> float:
+    """Token-set similarity from 0 to 1. Empty names never match."""
+    left_text, right_text = " ".join(sorted(left)), " ".join(sorted(right))
+    if not left_text or not right_text:
+        return 0.0
+    return fuzz.token_set_ratio(left_text, right_text) / 100
+
+
+def best_name_score(
+    npi_names: Iterable[str], hospital: Hospital, include_owners: bool = True
+) -> float:
+    """Best similarity between any NPPES name and any of the hospital's names.
+
+    A shared place name is not evidence of ownership: "WOODLAND HILLS MEDICAL CLINIC" is
+    not Kaiser Woodland Hills. So if the CMS name has a word beyond its city, city words
+    are ignored on both sides. Hospitals named only for their city ("OROVILLE HOSPITAL")
+    are compared on the full name.
+    """
+    place = DIRECTIONS.union(*(words(c) for c in hospital.cities))
+    ignore = place if words(hospital.name) - place else frozenset()
+    names = (hospital.name, *hospital.location_names)
+    if include_owners:
+        names += hospital.owner_names
+    return max(
+        (name_similarity(words(n) - ignore, words(h) - ignore) for n in npi_names for h in names),
+        default=0.0,
+    )
+
+
+def is_federal(npi_names: Iterable[str]) -> bool:
+    """True if any NPPES name indicates Veterans Affairs or another federal facility."""
+    return any(FEDERAL_NAME.search(n.upper()) for n in npi_names)
+
+
+def street_number(address: str) -> str | None:
+    """Leading house number of a street address."""
+    match = re.match(r"\s*(\d+)", address or "")
+    return match.group(1) if match else None
+
+
+def address_key(address: str, zip5: str) -> tuple[str, str, str] | None:
+    """House number, first street word and ZIP: enough to look up coordinates safely."""
+    number = street_number(address)
+    street = [w for w in re.findall(r"[A-Z0-9]+", (address or "").upper())[1:] if w not in DIRECTIONS]
+    return (number, street[0], zip5) if number and street and zip5 else None
+
+
+def kilometers(a: Site, b: Site) -> float | None:
+    """Great-circle distance, or None when either site has no coordinates."""
+    if None in (a.latitude, a.longitude, b.latitude, b.longitude):
+        return None
+    lat1, lon1, lat2, lon2 = map(math.radians, (a.latitude, a.longitude, b.latitude, b.longitude))
+    h = (
+        math.sin((lat2 - lat1) / 2) ** 2
+        + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    )
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def nearest_km(site: Site, hospital: Hospital) -> float | None:
+    """Distance to the hospital's nearest site with coordinates."""
+    distances = [d for s in hospital.sites if (d := kilometers(site, s)) is not None]
+    return min(distances, default=None)
+
+
+def same_address(site: Site, hospital: Hospital) -> bool:
+    """True if any hospital site has the same ZIP and house number."""
+    number = street_number(site.address)
+    return number is not None and any(
+        site.zip5 == s.zip5 and number == street_number(s.address) for s in hospital.sites
+    )
+
+
+def decide_ownership(
+    source: str, npi_names: list[str], site: Site, hospital: Hospital
+) -> tuple[bool, str]:
+    """Whether an NPI linked to one hospital is that hospital's, and why.
+
+    Order matters: federal facilities are excluded whatever the source, and the
+    hospital's own file and the state files are trusted without a name check.
+    """
+    if is_federal(npi_names):
+        return False, "federal facility"
+    if source != "Trilliant":
+        return True, "own file or state file"
+    if best_name_score(npi_names, hospital) >= NAME_THRESHOLD:
+        return True, "name match"
+    if same_address(site, hospital):
+        return True, "same address"
+    distance = nearest_km(site, hospital)
+    if distance is None:
+        return False, "review: name differs, distance unknown"
+    if distance <= OWNED_KM:
+        return True, "within 1 km"
+    if distance <= REVIEW_KM:
+        return False, "review: name differs, 1-3 km away"
+    return False, "name differs, over 3 km away"
+
+
+def assign_shared(npi_names: list[str], hospitals: dict[str, Hospital]) -> dict[str, tuple[bool, str]]:
+    """Give an NPI linked to several hospitals to the one whose name matches its owner.
+
+    Only the hospitals' own names count, not legal owners or systems, which sister
+    hospitals share. No match, or more than one, drops the NPI from every hospital.
+    """
+    if is_federal(npi_names):
+        return {ccn: (False, "federal facility") for ccn in hospitals}
+    matches = [
+        ccn for ccn, hospital in hospitals.items()
+        if best_name_score(npi_names, hospital, include_owners=False) >= NAME_THRESHOLD
+    ]
+    if len(matches) != 1:
+        reason = "several names match" if matches else "no name matches"
+        return {ccn: (False, f"shared: {reason}") for ccn in hospitals}
+    return {
+        ccn: (True, "shared: name match") if ccn == matches[0] else (False, "shared: other hospital's")
+        for ccn in hospitals
+    }
+
+
+def load_coordinates(con: duckdb.DuckDBPyConnection) -> dict[tuple[str, str, str], tuple[float, float]]:
+    """Coordinates by address, from the state facility listing."""
+    rows = con.execute(
+        f"""select address, left(zip_code, 5), latitude, longitude
+            from read_parquet('{EXPORTS}/state_facility_sites.parquet')
+            where latitude is not null order by state_facility_id"""
+    ).fetchall()
+    found: dict[tuple[str, str, str], tuple[float, float]] = {}
+    for address, zip5, latitude, longitude in rows:
+        if key := address_key(address, zip5):
+            found.setdefault(key, (latitude, longitude))
+    return found
+
+
+def locate(address: str, zip5: str, coordinates: dict) -> Site:
+    """A Site, with coordinates if the state listing has a facility at that address."""
+    latitude, longitude = coordinates.get(address_key(address, zip5), (None, None))
+    return Site(address or "", zip5 or "", latitude, longitude)
+
+
+def load_hospitals(con: duckdb.DuckDBPyConnection, coordinates: dict) -> dict[str, Hospital]:
+    """Names and sites of each sample hospital.
+
+    Sites are the acute care hospital records with its CCN in the state listing
+    (including campuses) and the addresses in the hospital's own price files.
+    """
+    rows = con.execute(
+        f"""
+        with own as (
+            select l.ccn,
+                   list(distinct f.location_name) filter (f.location_name is not null) as locations,
+                   list(distinct f.hospital_name) filter (f.hospital_name is not null) as owners,
+                   list(distinct f.published_address)
+                       filter (f.published_address is not null) as addresses
+            from read_parquet('{EXPORTS}/int_facility_ccn.parquet') as l
+            join read_parquet('{EXPORTS}/stg_facilities.parquet') as f using (facility_id)
+            where l.is_usable group by 1
+        ),
+        state_sites as (
+            select ccn, list(distinct city) filter (city is not null) as cities,
+                   list((address, left(zip_code, 5), latitude, longitude)) as sites
+            from read_parquet('{EXPORTS}/state_facility_sites.parquet')
+            where facility_type = 'GENERAL ACUTE CARE HOSPITAL' group by 1
+        )
+        select ccn, h.hospital_name, h.health_sys_name, own.locations, own.owners,
+               own.addresses, state_sites.cities, state_sites.sites
+        from ({SAMPLE_QUERY}) as s
+        join read_parquet('{EXPORTS}/analysis_hospitals.parquet') as h using (ccn)
+        left join own using (ccn)
+        left join state_sites using (ccn)
+        """
+    ).fetchall()
+    hospitals = {}
+    for ccn, name, system, locations, owners, addresses, cities, state_sites in rows:
+        published = [
+            locate(a, m.group(1), coordinates)
+            for a in addresses or [] if (m := re.search(r"(\d{5})(?:-\d{4})?\s*$", a))
+        ]
+        # "Street, City, CA 90000": the city is the part before the state.
+        published_cities = [p[-2].strip() for a in addresses or [] if len(p := a.split(",")) >= 3]
+        hospitals[ccn] = Hospital(
+            name=name,
+            location_names=tuple(n for text in locations or [] for n in text.split("; ")),
+            owner_names=tuple(owners or []) + ((system,) if system else ()),
+            cities=tuple(cities or []) + tuple(published_cities),
+            sites=tuple(Site(*s) for s in state_sites or []) + tuple(published),
+        )
+    return hospitals
+
+
+def add_ownership(
+    links: pd.DataFrame, hospitals: dict[str, Hospital], coordinates: dict
+) -> pd.DataFrame:
+    """Add ownership, name score, distance and the final keep_flag to every link."""
+    results = []
+    for _, group in links.groupby("npi", sort=False):
+        first = group.iloc[0]
+        npi_names = [n for n in (first["org_name"], first["other_names"]) if isinstance(n, str)]
+        npi_names = [part for n in npi_names for part in n.split("; ")]
+        address = first["address"] if isinstance(first["address"], str) else ""
+        site = locate(address, first["zip5"] if isinstance(first["zip5"], str) else "", coordinates)
+        if len(group) > 1:
+            decisions = assign_shared(npi_names, {c: hospitals[c] for c in group["ccn"]})
+        else:
+            row = group.iloc[0]
+            decisions = {
+                row["ccn"]: decide_ownership(row["source"], npi_names, site, hospitals[row["ccn"]])
+            }
+        for index, row in group.iterrows():
+            owned, reason = decisions[row["ccn"]]
+            hospital = hospitals[row["ccn"]]
+            results.append({
+                "index": index, "owned": owned, "ownership_reason": reason,
+                "name_score": best_name_score(npi_names, hospital),
+                "distance_km": nearest_km(site, hospital),
+            })
+    out = links.join(pd.DataFrame(results).set_index("index"))
+    out["keep_flag"] = out["type_ok"] & out["owned"]
+    return out
+
+
+def review_rows(validated: pd.DataFrame, hospitals: dict[str, Hospital]) -> pd.DataFrame:
+    """Hospital-type NPIs whose ownership a person has to decide."""
+    rows = validated[
+        validated["type_ok"] & validated["ownership_reason"].str.startswith("review")
+    ].copy()
+    rows["hospital"] = [hospitals[c].name for c in rows["ccn"]]
+    rows["address"] = rows["address"] + ", " + rows["city"] + " " + rows["zip5"]
+    rows["distance_km"] = rows["distance_km"].round(2)
+    rows["reason"] = rows["ownership_reason"].str.removeprefix("review: ")
+    names = {"org_name": "nppes_name"}
+    columns = ["ccn", "hospital", "npi", "nppes_name", "address", "distance_km", "reason"]
+    return rows.rename(columns=names)[columns].sort_values(["reason", "ccn", "npi"])
+
+
+def save_review(rows: pd.DataFrame, path: Path = REVIEW_FILE) -> None:
+    """Write the review file, but never over a copy someone may have annotated."""
+    text = rows.to_csv(index=False)
+    if path.exists() and path.read_text() != text:
+        print(f"{path.name} exists and differs; left as is. Move it to write a new one.")
+        return
+    path.write_text(text)
+    print(f"{path.name}: {len(rows)} rows")
 
 
 def load_links() -> pd.DataFrame:
@@ -159,7 +482,7 @@ def load_links() -> pd.DataFrame:
 
 
 def main() -> None:
-    """Look up every linked NPI and save the result."""
+    """Look up every linked NPI, apply both rules and save the results."""
     links = load_links()
     npis = sorted(links["npi"].unique())
     print(f"{len(links)} links, {len(npis)} NPIs, {links['ccn'].nunique()} hospitals")
@@ -168,10 +491,18 @@ def main() -> None:
         records.append(parse_response(npi, fetch_npi(npi)))
         if i % 100 == 0:
             print(f"{i}/{len(npis)}", flush=True)
-    validated = links.merge(pd.DataFrame(records), on="npi", validate="many_to_one")
+    links = links.merge(pd.DataFrame(records), on="npi", validate="many_to_one")
+    with duckdb.connect() as con:
+        coordinates = load_coordinates(con)
+        hospitals = load_hospitals(con, coordinates)
+    validated = add_ownership(links, hospitals, coordinates)
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     validated.to_parquet(OUT_FILE, index=False)
-    print(f"{OUT_FILE.name}: {len(validated)} rows, {validated['keep_flag'].sum()} kept")
+    print(
+        f"{OUT_FILE.name}: {len(validated)} rows, {validated['type_ok'].sum()} pass the type"
+        f" rule, {validated['keep_flag'].sum()} kept"
+    )
+    save_review(review_rows(validated, hospitals))
 
 
 if __name__ == "__main__":

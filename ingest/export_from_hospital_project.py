@@ -38,6 +38,15 @@ STATE_PAIRS = f"""
     where CCN is not null and NPI is not null
 """
 
+# Address and coordinates of every facility in the state listing. Used to place hospitals
+# and NPPES addresses on a map without sending anything to an online geocoder.
+STATE_SITES = f"""
+    select FACID as state_facility_id, FACNAME as facility_name, FAC_FDR as facility_type,
+           CCN as ccn, ADDRESS as address, CITY as city, ZIP as zip_code,
+           LATITUDE::double as latitude, LONGITUDE::double as longitude
+    from read_parquet('{STATE_LOCATIONS}')
+"""
+
 # File name -> query. Parquet has no 128-bit integer, so DuckDB would silently write
 # the HUGEINT county_hhi_hospitals as a float; cast it to keep it an integer.
 EXPORTS: dict[str, str] = {
@@ -49,6 +58,7 @@ EXPORTS: dict[str, str] = {
     ),
     "stg_facilities": "select * from stg_facilities",
     "state_ccn_npi_pairs": STATE_PAIRS,
+    "state_facility_sites": STATE_SITES,
 }
 
 

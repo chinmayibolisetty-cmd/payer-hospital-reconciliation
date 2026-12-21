@@ -17,10 +17,11 @@ Exported 2026-12-20 by `ingest/export_from_hospital_project.py` into `data/from_
 | analysis_hospitals.parquet | `analysis_hospitals` | California CMS hospital (CCN) | 378 | 812c2e45ec66bfff35a0d29759256a20d7fe8cf562a1f96c714c6b67c7bca2cb |
 | stg_facilities.parquet | `stg_facilities` | hospital facility, with published and Trilliant directory NPIs | 419 | 4d9cd149644343b33f4c7ffd00be4fc77fd814379db74fc64246d341672f40ee |
 | state_ccn_npi_pairs.parquet | the two state files below | state facility record with both a CCN and an NPI | 14691 | b160cdb87da86cbced2035de7033a971f725c8549fa2bf8af1b9672426c595af |
+| state_facility_sites.parquet (added 2026-12-21, same hospital repo commit) | the state facility listing below | state facility record, with address and coordinates | 14878 | fcc44571f8115a1ca8b8f94525f34a559e0595e551f0fc0353d658c28584355b |
 
-`state_ccn_npi_pairs` comes from two Parquet files in the hospital repo's `data/raw/`, not from its database:
+The two `state_` files come from Parquet files in the hospital repo's `data/raw/`, not from its database:
 
-| Input | Rows used | SHA-256 |
+| Input | Rows used in `state_ccn_npi_pairs` | SHA-256 |
 | --- | --- | --- |
 | cdph_facility_locations_2026-12-16.parquet ([facility listing](https://data.chhs.ca.gov/dataset/healthcare-facility-locations)) | 7070 | 330baab593f9cc31746cac22dd8af3fc92748c7e76d7992908cc63fe269f36f8 |
 | chhs_elms_aspen_crosswalk_2026-12-16.parquet ([facility crosswalk](https://data.chhs.ca.gov/dataset/licensed-facility-crosswalk)) | 7621 | 9d6b4033c88cb45877c700abb2a6ffc2aa93e11653f9d77160405faaff5be947 |
@@ -40,10 +41,13 @@ Fetched 2026-12-20 by `ingest/validate_npis.py` from the [NPPES API](https://npi
 
 | File | One row per | Rows | SHA-256 |
 | --- | --- | --- | --- |
-| data/interim/npi_validated.parquet | hospital (CCN) and NPI | 1115 | e9780bade4a6973139d289bd265f723582b1c0aa9ffe5a0e7fc2f235d0bb3832 |
+| data/interim/npi_validated.parquet (rebuilt 2026-12-21 with the ownership rule) | hospital (CCN) and NPI | 1115 | a757bfe94dcb10836605fdc764d0d0db5bbd10783ee6f501859dff4759a1dc90 |
+| data/interim/npi_review.csv | NPI whose owner needs a manual decision | 7 | d78031e407aa2f5c954af517d1db9c91866ca9508fb96a88b4a1394c5285aee0 |
 
 - Covers 199 of the 200 primary-model hospitals. Kaiser Vacaville (050767) has no NPI in any source, so it has no row.
-- `keep_flag` checks what kind of provider an NPI is, not whose it is. Some kept NPIs belong to a different organization than the linked hospital.
+- `keep_flag` is true when an NPI passes both the type rule (`type_ok`) and the ownership rule (`owned`, explained in `ownership_reason`): 694 rows, down from 730 on type alone.
+- 61 kept rows are owned only because they share the hospital's address (`ownership_reason = 'same address'`). They include former hospital names, but also physician groups and contractors on site.
+- `distance_km` is empty when the state listing has no facility at the NPPES address.
 - 28 NPIs were not found in NPPES (`in_nppes = false`).
 
 ## Insurer files
