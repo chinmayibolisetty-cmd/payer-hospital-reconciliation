@@ -2,12 +2,14 @@
 
 NPPES is the CMS registry of NPIs. The hospital project's NPI lists mix hospitals with
 clinics, physician groups, other units and other organizations' hospitals. An NPI is kept
-only if it passes two rules:
+only if it passes three rules:
 
 1. Type: NPPES says it is an organization whose primary taxonomy is a hospital.
-2. Ownership: it belongs to the linked hospital (see decide_ownership).
+2. State: its practice address is in California.
+3. Ownership: it belongs to the linked hospital (see decide_ownership).
 
-Unclear cases go to data/interim/npi_review.csv and are not kept.
+Unclear cases go to data/interim/npi_review.csv. They are kept only if a person writes
+"keep" in the my_decision column; reruns read that column and carry it forward.
 
 Responses are cached in data/cache/nppes/, one JSON file per NPI, and a cached NPI is
 never requested again. Delete a cache file to refresh it.
@@ -34,6 +36,9 @@ EXPORTS = ROOT / "data" / "from_hospital_project"
 CACHE_DIR = ROOT / "data" / "cache" / "nppes"
 OUT_FILE = ROOT / "data" / "interim" / "npi_validated.parquet"
 REVIEW_FILE = ROOT / "data" / "interim" / "npi_review.csv"
+# Suggested decisions, judged one NPI at a time from NPPES, state and hospital file names.
+# They only pre-fill the review file; no code keeps an NPI because of them.
+SUGGESTIONS_FILE = Path(__file__).with_name("npi_suggestions.csv")
 
 API_URL = "https://npiregistry.cms.hhs.gov/api/?version=2.1&number={npi}"
 SECONDS_BETWEEN_REQUESTS = 0.3
@@ -46,6 +51,9 @@ ORGANIZATION = "NPI-2"  # NPI-1 is an individual person.
 # hospital whose prices we compare.
 HOSPITAL_TAXONOMIES = ("282N", "283X", "284")
 
+HOSPITAL_STATE = "CA"
+DECISIONS = ("", "keep", "reject")
+
 EXPECTED_HOSPITALS = 200
 
 # Lowest token-set similarity (0-1) that counts as the same name. Token-set similarity
@@ -53,8 +61,7 @@ EXPECTED_HOSPITALS = 200
 # about 3 different letters in 20 ("PERMANETE" for "PERMANENTE") but not a different word.
 # Set before any insurer data was seen.
 NAME_THRESHOLD = 0.85
-OWNED_KM = 1.0  # Same campus or across the street.
-REVIEW_KM = 3.0  # Near enough to be an off-campus site, too far to assume it.
+REVIEW_KM = 3.0  # Near enough to be one of the hospital's sites, but not proof of it.
 
 # Federal facilities are found by name only (organization name or other names). "VA" must
 # be its own word or start a known abbreviation. A bare "NAVY" is not enough: a
@@ -300,40 +307,55 @@ def same_address(site: Site, hospital: Hospital) -> bool:
     )
 
 
+def excluded_everywhere(npi_names: list[str], state: str | None) -> str | None:
+    """Reason an NPI can belong to no sample hospital, or None.
+
+    The state rule catches namesakes: St. John's Regional Medical Center in Joplin,
+    Missouri, was linked to the hospital of that name in Oxnard. A missing state only
+    happens when NPPES has no record, which the type rule already fails.
+    """
+    if is_federal(npi_names):
+        return "federal facility"
+    if isinstance(state, str) and state != HOSPITAL_STATE:
+        return "practice address outside California"
+    return None
+
+
 def decide_ownership(
-    source: str, npi_names: list[str], site: Site, hospital: Hospital
+    source: str, npi_names: list[str], state: str | None, site: Site, hospital: Hospital
 ) -> tuple[bool, str]:
     """Whether an NPI linked to one hospital is that hospital's, and why.
 
-    Order matters: federal facilities are excluded whatever the source, and the
-    hospital's own file and the state files are trusted without a name check.
+    Order matters: federal and out-of-state NPIs are excluded whatever the source, and
+    the hospital's own file and the state files are trusted without a name check. Sharing
+    an address is not enough: physician groups and contractors register there too.
     """
-    if is_federal(npi_names):
-        return False, "federal facility"
+    if reason := excluded_everywhere(npi_names, state):
+        return False, reason
     if source != "Trilliant":
         return True, "own file or state file"
     if best_name_score(npi_names, hospital) >= NAME_THRESHOLD:
         return True, "name match"
     if same_address(site, hospital):
-        return True, "same address"
+        return False, "review: name differs, same address"
     distance = nearest_km(site, hospital)
     if distance is None:
         return False, "review: name differs, distance unknown"
-    if distance <= OWNED_KM:
-        return True, "within 1 km"
     if distance <= REVIEW_KM:
-        return False, "review: name differs, 1-3 km away"
+        return False, "review: name differs, within 3 km"
     return False, "name differs, over 3 km away"
 
 
-def assign_shared(npi_names: list[str], hospitals: dict[str, Hospital]) -> dict[str, tuple[bool, str]]:
+def assign_shared(
+    npi_names: list[str], state: str | None, hospitals: dict[str, Hospital]
+) -> dict[str, tuple[bool, str]]:
     """Give an NPI linked to several hospitals to the one whose name matches its owner.
 
     Only the hospitals' own names count, not legal owners or systems, which sister
     hospitals share. No match, or more than one, drops the NPI from every hospital.
     """
-    if is_federal(npi_names):
-        return {ccn: (False, "federal facility") for ccn in hospitals}
+    if reason := excluded_everywhere(npi_names, state):
+        return {ccn: (False, reason) for ccn in hospitals}
     matches = [
         ccn for ccn, hospital in hospitals.items()
         if best_name_score(npi_names, hospital, include_owners=False) >= NAME_THRESHOLD
@@ -418,9 +440,16 @@ def load_hospitals(con: duckdb.DuckDBPyConnection, coordinates: dict) -> dict[st
 
 
 def add_ownership(
-    links: pd.DataFrame, hospitals: dict[str, Hospital], coordinates: dict
+    links: pd.DataFrame,
+    hospitals: dict[str, Hospital],
+    coordinates: dict,
+    decisions_made: dict[tuple[str, str], str] | None = None,
 ) -> pd.DataFrame:
-    """Add ownership, name score, distance and the final keep_flag to every link."""
+    """Add ownership, name score, distance and the final keep_flag to every link.
+
+    decisions_made holds my_decision by (ccn, npi). It counts only for links in review.
+    """
+    decisions_made = decisions_made or {}
     results = []
     for _, group in links.groupby("npi", sort=False):
         first = group.iloc[0]
@@ -429,11 +458,13 @@ def add_ownership(
         address = first["address"] if isinstance(first["address"], str) else ""
         site = locate(address, first["zip5"] if isinstance(first["zip5"], str) else "", coordinates)
         if len(group) > 1:
-            decisions = assign_shared(npi_names, {c: hospitals[c] for c in group["ccn"]})
+            decisions = assign_shared(npi_names, first["state"], {c: hospitals[c] for c in group["ccn"]})
         else:
             row = group.iloc[0]
             decisions = {
-                row["ccn"]: decide_ownership(row["source"], npi_names, site, hospitals[row["ccn"]])
+                row["ccn"]: decide_ownership(
+                    row["source"], npi_names, row["state"], site, hospitals[row["ccn"]]
+                )
             }
         for index, row in group.iterrows():
             owned, reason = decisions[row["ccn"]]
@@ -444,12 +475,33 @@ def add_ownership(
                 "distance_km": nearest_km(site, hospital),
             })
     out = links.join(pd.DataFrame(results).set_index("index"))
-    out["keep_flag"] = out["type_ok"] & out["owned"]
+    in_review = out["type_ok"] & out["ownership_reason"].str.startswith("review")
+    out["my_decision"] = [
+        decisions_made.get((ccn, npi), "") if review else ""
+        for ccn, npi, review in zip(out["ccn"], out["npi"], in_review)
+    ]
+    out["keep_flag"] = out["type_ok"] & (out["owned"] | (out["my_decision"] == "keep"))
     return out
 
 
-def review_rows(validated: pd.DataFrame, hospitals: dict[str, Hospital]) -> pd.DataFrame:
-    """Hospital-type NPIs whose ownership a person has to decide."""
+def load_decisions(path: Path = REVIEW_FILE) -> dict[tuple[str, str], str]:
+    """my_decision by (ccn, npi) from the review file, or nothing if there is none yet."""
+    if not path.exists():
+        return {}
+    rows = pd.read_csv(path, dtype=str, encoding="utf-8-sig").fillna("")
+    if "my_decision" not in rows:
+        return {}
+    values = rows["my_decision"].str.strip().str.lower()
+    if bad := sorted(set(values) - set(DECISIONS)):
+        raise ValueError(f"my_decision must be keep, reject or empty, not {bad}")
+    # Spreadsheets drop the CCN's leading zero.
+    return dict(zip(zip(rows["ccn"].str.zfill(6), rows["npi"]), values))
+
+
+def review_rows(
+    validated: pd.DataFrame, hospitals: dict[str, Hospital], suggestions: pd.DataFrame
+) -> pd.DataFrame:
+    """Hospital-type NPIs whose ownership a person has to decide, with suggestions."""
     rows = validated[
         validated["type_ok"] & validated["ownership_reason"].str.startswith("review")
     ].copy()
@@ -457,19 +509,16 @@ def review_rows(validated: pd.DataFrame, hospitals: dict[str, Hospital]) -> pd.D
     rows["address"] = rows["address"] + ", " + rows["city"] + " " + rows["zip5"]
     rows["distance_km"] = rows["distance_km"].round(2)
     rows["reason"] = rows["ownership_reason"].str.removeprefix("review: ")
-    names = {"org_name": "nppes_name"}
-    columns = ["ccn", "hospital", "npi", "nppes_name", "address", "distance_km", "reason"]
-    return rows.rename(columns=names)[columns].sort_values(["reason", "ccn", "npi"])
-
-
-def save_review(rows: pd.DataFrame, path: Path = REVIEW_FILE) -> None:
-    """Write the review file, but never over a copy someone may have annotated."""
-    text = rows.to_csv(index=False)
-    if path.exists() and path.read_text() != text:
-        print(f"{path.name} exists and differs; left as is. Move it to write a new one.")
-        return
-    path.write_text(text)
-    print(f"{path.name}: {len(rows)} rows")
+    rows = rows.rename(columns={"org_name": "nppes_name"}).merge(
+        suggestions, on="npi", how="left", validate="many_to_one"
+    )
+    rows["suggested_decision"] = rows["suggested_decision"].fillna("unsure")
+    rows["suggestion_reason"] = rows["suggestion_reason"].fillna("Not looked at yet")
+    columns = [
+        "ccn", "hospital", "npi", "nppes_name", "address", "distance_km", "reason",
+        "suggested_decision", "suggestion_reason", "my_decision",
+    ]
+    return rows[columns].sort_values(["suggested_decision", "ccn", "npi"])
 
 
 def load_links() -> pd.DataFrame:
@@ -495,14 +544,19 @@ def main() -> None:
     with duckdb.connect() as con:
         coordinates = load_coordinates(con)
         hospitals = load_hospitals(con, coordinates)
-    validated = add_ownership(links, hospitals, coordinates)
+    decisions = load_decisions()
+    validated = add_ownership(links, hospitals, coordinates, decisions)
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     validated.to_parquet(OUT_FILE, index=False)
     print(
         f"{OUT_FILE.name}: {len(validated)} rows, {validated['type_ok'].sum()} pass the type"
         f" rule, {validated['keep_flag'].sum()} kept"
     )
-    save_review(review_rows(validated, hospitals))
+    review = review_rows(validated, hospitals, pd.read_csv(SUGGESTIONS_FILE, dtype=str))
+    if gone := {k for k, d in decisions.items() if d} - set(zip(review["ccn"], review["npi"])):
+        raise ValueError(f"Decisions for NPIs no longer in review, file not rewritten: {gone}")
+    review.to_csv(REVIEW_FILE, index=False)
+    print(f"{REVIEW_FILE.name}: {len(review)} rows, {(review['my_decision'] == '').sum()} undecided")
 
 
 if __name__ == "__main__":

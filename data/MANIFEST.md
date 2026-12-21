@@ -41,12 +41,13 @@ Fetched 2026-12-20 by `ingest/validate_npis.py` from the [NPPES API](https://npi
 
 | File | One row per | Rows | SHA-256 |
 | --- | --- | --- | --- |
-| data/interim/npi_validated.parquet (rebuilt 2026-12-21 with the ownership rule) | hospital (CCN) and NPI | 1115 | a757bfe94dcb10836605fdc764d0d0db5bbd10783ee6f501859dff4759a1dc90 |
-| data/interim/npi_review.csv | NPI whose owner needs a manual decision | 7 | d78031e407aa2f5c954af517d1db9c91866ca9508fb96a88b4a1394c5285aee0 |
+| data/interim/npi_validated.parquet (rebuilt 2026-12-21 with the state and ownership rules) | hospital (CCN) and NPI | 1115 | 76d4ad2eda9b8880b354d15b2b5de80640301e48cddafbbf70facaf0010f0e2d |
+| data/interim/npi_review.csv | NPI whose owner needs a manual decision | 68 | 34f7a71c4438334a748d50c27adc04211b770e34a85d19b556dfbca4fbbc6d29 |
 
 - Covers 199 of the 200 primary-model hospitals. Kaiser Vacaville (050767) has no NPI in any source, so it has no row.
-- `keep_flag` is true when an NPI passes both the type rule (`type_ok`) and the ownership rule (`owned`, explained in `ownership_reason`): 694 rows, down from 730 on type alone.
-- 61 kept rows are owned only because they share the hospital's address (`ownership_reason = 'same address'`). They include former hospital names, but also physician groups and contractors on site.
+- `keep_flag` is true when an NPI passes the type rule (`type_ok`) and either belongs to the hospital (`owned`, explained in `ownership_reason`, which also covers the California rule) or was marked `keep` in review: 633 rows, down from 730 on type alone.
+- `my_decision` in `npi_review.csv` is entered by hand: 7 of 68 rows are decided so far (1 keep, 6 reject). Both checksums change as rows are decided and the script is rerun. The file is not in git, so back it up.
+- `suggested_decision` comes from `ingest/npi_suggestions.csv` (in git) and never keeps an NPI by itself.
 - `distance_km` is empty when the state listing has no facility at the NPPES address.
 - 28 NPIs were not found in NPPES (`in_nppes = false`).
 

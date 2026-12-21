@@ -1,0 +1,69 @@
+npi,suggested_decision,suggestion_reason
+1013062033,reject,Person's name (social worker)
+1013460328,reject,Person's name
+1073988614,reject,"Separate clinic company in the same city, not Kaiser"
+1083951198,keep,Former name of Emanate Health (Citrus Valley)
+1104032564,keep,"Former name, Anaheim Memorial Medical Center (misspelled)"
+1104203082,keep,Short form of the hospital's name
+1124144902,keep,Former name; the state file lists MarinHealth's main NPI under it
+1134521040,keep,Former name; NPPES parent organization is Adventist Health
+1154475754,keep,Short form of the hospital's name
+1174701700,reject,Physician group (hospitalists)
+1184015380,reject,Physician's own corporation
+1194989616,reject,Physician group (radiology)
+1205076452,reject,"UCLA medical school program at the West LA VA address, not Kaiser"
+1215099619,reject,Physician's own corporation
+1215960984,reject,"VA Greater Los Angeles, by its address, though the name does not say VA"
+1225414592,keep,"Another form of El Centro Regional Medical Center, the hospital's former name"
+1265468946,unsure,"Former name of the East Campus in this hospital's price file, not of Hillcrest; previous owner's NPI, last updated 2016"
+1265561682,reject,Physician group (dialysis)
+1275870412,keep,Short form of the hospital's name
+1275922866,reject,"Physician group; Kaiser's own, but bills for physicians, not the hospital"
+1295782381,keep,"Former name, Anaheim Memorial Medical Center"
+1306840723,keep,"NPPES other name is Tulare Regional Medical Center, the former name"
+1326135823,keep,Former name of Kaiser Moreno Valley (Moreno Valley Community Hospital)
+1326215898,unsure,Hospital-like name at this address; no evidence it was a name of this hospital
+1336483544,keep,"NPPES other name is Tulare Regional Medical Center, the former name"
+1346562766,reject,Outside behavioral health company
+1346840634,reject,Physician group
+1366475873,keep,"NPPES other name is Encino-Tarzana Regional Medical Center, the former name"
+1366619967,reject,Physician group (radiology)
+1366719064,keep,Short form of the hospital's name
+1376099796,reject,Food service and facilities contractor
+1386274389,reject,Physician's own corporation
+1396913000,keep,Initials of Arrowhead Regional Medical Center
+1417089426,unsure,"Other name matches the hospital, but it is registered to Prime Healthcare and the hospital is AHMC's"
+1427482967,reject,Emergency physician staffing company
+1437304391,keep,"Former name, Tustin Hospital and Medical Center"
+1457317034,unsure,"San Leandro Hospital is a campus in this hospital's price file, but the NPI is registered to Eden Medical Center, a different hospital"
+1457528051,reject,Physician group (radiology)
+1467892521,reject,Person's name
+1467896191,keep,Short form of the hospital's name
+1518359512,reject,Physician group: NPPES other name is TLHCD Emergency Physicians
+1518988518,keep,Former name of Providence Little Company of Mary San Pedro
+1528144763,reject,Physician group (pediatric critical care)
+1548536006,unsure,"San Leandro Hospital is a campus in this hospital's price file, but the NPI is registered to Eden Medical Center, a different hospital"
+1598088791,keep,Short form of the hospital's name
+1639487465,unsure,"Company named for Victor Valley, but the state file lists a different owner; unclear if it ever ran the hospital"
+1639621501,unsure,Medication dispensing unit; could be the hospital's own pharmacy
+1679863195,unsure,Looks like the hospital's property company; the state file lists CPH Hospital Management instead
+1689743601,keep,"Former names, Tustin Hospital and Newport Specialty Hospital"
+1699986273,reject,Person's name
+1710459516,reject,Physician's own corporation
+1720529118,keep,UCSD is another name for UC San Diego Health; the address is its Moores Cancer Center
+1750759445,reject,Emergency physician staffing company
+1790290617,reject,"Hanford's former name, but the parent organization is Naval Health Clinic Lemoore (Navy program)"
+1801833900,keep,Former name; the state file also links this hospital to West Hills Hospital
+1811059223,keep,"Former name, Tustin Hospital and Medical Center"
+1821467937,reject,Emergency physician staffing company
+1831421825,reject,Food service and facilities contractor
+1841290228,reject,Physician group (hospitalists)
+1841513611,keep,Other name of UCI Health-Orange (UC Irvine Medical Center)
+1851729149,reject,Physician's own corporation
+1881042141,keep,"Former name, LAC+USC Medical Center"
+1881779379,keep,Other name of UCI Health-Orange (UC Irvine Medical Center)
+1912980103,keep,Short form of the hospital's name
+1922357706,keep,"Legal owner's name: Regents of the University of California, Davis"
+1932374501,reject,Physician group (hospitalists)
+1962563734,reject,"Separate clinic company in the same city, not Kaiser"
+1962765479,unsure,Teen day treatment program at the hospital; could be the hospital's own

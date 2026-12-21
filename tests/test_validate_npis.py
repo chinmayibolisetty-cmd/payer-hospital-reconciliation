@@ -18,9 +18,9 @@ from validate_npis import (  # noqa: E402
     fetch_npi,
     is_federal,
     keep_npi,
+    load_decisions,
     name_similarity,
     parse_response,
-    save_review,
 )
 
 NPI = "1234567893"
@@ -146,14 +146,14 @@ def test_federal_names(name: str, expected: bool) -> None:
 @pytest.mark.parametrize("source", ["Trilliant", "state", "hospital file; state"])
 def test_va_npi_is_excluded_from_any_source(source: str) -> None:
     # Even at the hospital's own address.
-    owned, reason = decide_ownership(source, ["FRESNO VA MEDICAL CENTER"], HOSPITAL_SITE, KAISER)
+    owned, reason = decide_ownership(source, ["FRESNO VA MEDICAL CENTER"], "CA", HOSPITAL_SITE, KAISER)
     assert (owned, reason) == (False, "federal facility")
 
 
 @pytest.mark.parametrize("source", ["state", "hospital file", "Trilliant; state"])
 def test_state_or_own_file_npi_needs_no_name_check(source: str) -> None:
-    assert decide_ownership(source, ["UNRELATED NAME"], FAR, KAISER)[0] is True
-    assert decide_ownership("Trilliant", ["UNRELATED NAME"], FAR, KAISER)[0] is False
+    assert decide_ownership(source, ["UNRELATED NAME"], "CA", FAR, KAISER)[0] is True
+    assert decide_ownership("Trilliant", ["UNRELATED NAME"], "CA", FAR, KAISER)[0] is False
 
 
 def test_name_threshold_boundary() -> None:
@@ -161,13 +161,13 @@ def test_name_threshold_boundary() -> None:
     at, below = word[:17] + "XYZ", word[:16] + "WXYZ"
     assert name_similarity({word}, {at}) == pytest.approx(NAME_THRESHOLD)
     hospital = Hospital(name=word)
-    assert decide_ownership("Trilliant", [at], FAR, hospital) == (True, "name match")
+    assert decide_ownership("Trilliant", [at], "CA", FAR, hospital) == (True, "name match")
     assert name_similarity({word}, {below}) < NAME_THRESHOLD
-    assert decide_ownership("Trilliant", [below], FAR, hospital)[0] is False
+    assert decide_ownership("Trilliant", [below], "CA", FAR, hospital)[0] is False
 
 
 def test_health_system_name_counts() -> None:
-    assert decide_ownership("Trilliant", ["KAISER PERMANETE"], FAR, KAISER)[0] is True
+    assert decide_ownership("Trilliant", ["KAISER PERMANETE"], "CA", FAR, KAISER)[0] is True
 
 
 def test_shared_place_name_is_not_a_match() -> None:
@@ -177,31 +177,32 @@ def test_shared_place_name_is_not_a_match() -> None:
     assert best_name_score(["OROVILLE HOSPITAL"], oroville) == 1
 
 
-def test_same_zip_and_street_number_is_owned() -> None:
+def test_same_address_goes_to_review() -> None:
     site = Site("100 N MAIN STREET STE 5", "94596")
-    assert decide_ownership("Trilliant", ["OLD NAME"], site, KAISER) == (True, "same address")
+    decision = decide_ownership("Trilliant", ["OLD NAME"], "CA", site, KAISER)
+    assert decision == (False, "review: name differs, same address")
     other_zip = Site("100 MAIN ST", "94500")
-    assert decide_ownership("Trilliant", ["OLD NAME"], other_zip, KAISER)[0] is False
+    decision = decide_ownership("Trilliant", ["OLD NAME"], "CA", other_zip, KAISER)
+    assert decision == (False, "review: name differs, distance unknown")
 
 
 @pytest.mark.parametrize(
     ("km", "expected"),
     [
-        (0.99, (True, "within 1 km")),
-        (1.01, (False, "review: name differs, 1-3 km away")),
-        (2.99, (False, "review: name differs, 1-3 km away")),
+        (0.5, (False, "review: name differs, within 3 km")),
+        (2.99, (False, "review: name differs, within 3 km")),
         (3.01, (False, "name differs, over 3 km away")),
     ],
 )
 def test_distance_bands(km: float, expected: tuple[bool, str]) -> None:
-    assert decide_ownership("Trilliant", ["OTHER"], site_north(km), KAISER) == expected
+    assert decide_ownership("Trilliant", ["OTHER"], "CA", site_north(km), KAISER) == expected
 
 
 def shared_links(org_name: str) -> pd.DataFrame:
     """One hospital-type NPI linked to both Walnut Creek hospitals."""
     row = {
         "npi": NPI, "org_name": org_name, "other_names": None, "address": "1 X ST",
-        "zip5": "94598", "type_ok": True,
+        "zip5": "94598", "state": "CA", "type_ok": True,
     }
     return pd.DataFrame([
         row | {"ccn": "050072", "source": "Trilliant"},
@@ -236,8 +237,39 @@ def test_owned_npi_still_needs_the_type_rule() -> None:
     assert result["owned"].all() and not result["keep_flag"].any()
 
 
-def test_annotated_review_file_is_not_overwritten(tmp_path: Path) -> None:
+@pytest.mark.parametrize("source", ["Trilliant", "state", "hospital file"])
+def test_npi_outside_california_is_excluded(source: str) -> None:
+    # Real case: NPI 1194826453 in Joplin, MO has the same name as the Oxnard hospital.
+    oxnard = Hospital(name="ST JOHNS REGIONAL MEDICAL CENTER", cities=("OXNARD",))
+    joplin = Site("2727 MCCLELLAND BLVD", "64804")
+    names = ["ST JOHNS REGIONAL MEDICAL CENTER"]
+    assert decide_ownership(source, names, "MO", joplin, oxnard) == (
+        False, "practice address outside California"
+    )
+    assert decide_ownership(source, names, "CA", joplin, oxnard)[0] is True
+
+
+@pytest.mark.parametrize(("decision", "kept"), [("", False), ("reject", False), ("keep", True)])
+def test_review_npi_is_kept_only_if_i_say_so(decision: str, kept: bool) -> None:
+    links = shared_links("OLD NAME").iloc[[1]].assign(
+        source="Trilliant", address="1601 YGNACIO VALLEY RD"
+    )
+    result = add_ownership(links, {"050180": JOHN_MUIR}, {}, {("050180", NPI): decision})
+    assert result["ownership_reason"].tolist() == ["review: name differs, same address"]
+    assert result["keep_flag"].tolist() == [kept]
+
+
+def test_keep_decision_cannot_rescue_an_excluded_npi() -> None:
+    links = shared_links("FRESNO VAMC").iloc[[1]]
+    result = add_ownership(links, {"050180": JOHN_MUIR}, {}, {("050180", NPI): "keep"})
+    assert not result["keep_flag"].any()
+
+
+def test_decisions_are_read_back(tmp_path: Path) -> None:
     path = tmp_path / "npi_review.csv"
-    path.write_text("my notes")
-    save_review(pd.DataFrame({"ccn": ["1"]}), path)
-    assert path.read_text() == "my notes"
+    assert load_decisions(path) == {}
+    path.write_text(f"ccn,npi,my_decision\n50180,{NPI}, Keep \n")  # as a spreadsheet saves it
+    assert load_decisions(path) == {("050180", NPI): "keep"}
+    path.write_text(f"ccn,npi,my_decision\n050180,{NPI},maybe\n")
+    with pytest.raises(ValueError):
+        load_decisions(path)
