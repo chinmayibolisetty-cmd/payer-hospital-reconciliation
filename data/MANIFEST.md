@@ -54,4 +54,16 @@ Fetched 2026-12-20 by `ingest/validate_npis.py` from the [NPPES API](https://npi
 
 ## Insurer files
 
-None yet.
+Transparency in Coverage tables of contents (TOCs), streamed with ijson on 2026-12-21; nothing saved but the inventory below. In-network files themselves are not downloaded locally (see CLAUDE.md).
+
+Found through AccessMRF.com source pages: Blue Shield's own page (https://www.blueshieldca.com/en/home/help-and-resources/machine-readable-files) links to a HealthSparq portal (insurerCode BSCA_I, brandCode BSCA) that blocks automated clients, and Aetna's portal is https://health1.aetna.com/app/public/#/one/insurerCode=AETNACVS_I&brandCode=ALICFI (fully insured). Aetna's under-100 (ALICUNDER100) and self-insured (ALICSI) brands publish one TOC per employer and are not inventoried.
+
+| Insurer | TOC URL | Posting date | Last-Modified | Bytes (gz) | Files listed | SHA-256 |
+|---|---|---|---|---|---|---|
+| Blue Shield of California | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-12-01/tableOfContents/2026-12-01_Blue-Shield-of-California_index.json.gz | 2026-12-01 | 2026-11-24 21:07:36 GMT | 76,153,008 | 1,749 | 35c97684ded32f4fb79f45eee6772e8907a8fdac59cdc3f005a5070c123a3090 |
+| Aetna Health of California Inc. | https://mrf.healthsparq.com/aetnacvs-egress.nophi.kyruushsq.com/prd/mrf/AETNACVS_I/ALICFI/2026-12-05/tableOfContents/2026-12-05_Aetna-Health-of-California-Inc-_index.json.gz | 2026-12-05 | 2026-12-04 19:33:24 GMT | 461 | 8 | c15e5df6df431cb67b80ba869a9e5b3e38d7359d1f6c62b961483f2445ed59ae |
+| Aetna Life Insurance Company | https://mrf.healthsparq.com/aetnacvs-egress.nophi.kyruushsq.com/prd/mrf/AETNACVS_I/ALICFI/2026-12-05/tableOfContents/2026-12-05_Aetna-Life-Insurance-Company_index.json.gz | 2026-12-05 | 2026-12-05 04:27:33 GMT | 83,949 | 2,002 | 9bbf76ebb76b59bd920c172389f03831e8eefae5eaa0bcf7bdac83bd9478bf88 |
+
+| File | Rows | SHA-256 | Notes |
+|---|---|---|---|
+| data/interim/tic_inventory.parquet | 3,759 | fa50c5ca7bd2634fa49643a5d6993f9e7ba18e3ecbfd4fe690e1af7cf0030c58 | One row per file listed in the TOCs, written by ingest/inventory_tic.py. 2,817 marked is_relevant (Aetna 1,970, Blue Shield 847; 2,433.8 GB gzipped). Sizes from HEAD requests (all HTTP 200), cached in data/cache/tic_head.parquet; network names from the first 64 KB of one file per network, cached in data/cache/tic_network_names.parquet. Aetna TOC locations are missing the egress folder and are repaired in resolved_url |

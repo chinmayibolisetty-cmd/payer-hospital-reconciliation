@@ -30,6 +30,7 @@ source ~/venvs/<name>/bin/activate
 pip install -r requirements.txt
 python ingest/export_from_hospital_project.py
 python ingest/validate_npis.py
+python ingest/inventory_tic.py   # insurer TOCs: streams them, HEADs each file, downloads no rate file
 pytest
 ```
 
