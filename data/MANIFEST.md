@@ -67,3 +67,10 @@ Found through AccessMRF.com source pages: Blue Shield's own page (https://www.bl
 | File | Rows | SHA-256 | Notes |
 |---|---|---|---|
 | data/interim/tic_inventory.parquet | 3,759 | fa50c5ca7bd2634fa49643a5d6993f9e7ba18e3ecbfd4fe690e1af7cf0030c58 | One row per file listed in the TOCs, written by ingest/inventory_tic.py. 2,817 marked is_relevant (Aetna 1,970, Blue Shield 847; 2,433.8 GB gzipped). Sizes from HEAD requests (all HTTP 200), cached in data/cache/tic_head.parquet; network names from the first 64 KB of one file per network, cached in data/cache/tic_network_names.parquet. Aetna TOC locations are missing the egress folder and are repaired in resolved_url |
+
+### Extracts (ingest/tic_extract.py; streamed, the source file is never saved)
+
+| File | Source | Rows | SHA-256 | Notes |
+|---|---|---|---|---|
+| data/interim/tic/2026-12-01_1009-Blue-Shield-of-California_Blue-Shield-of-California.parquet | Blue Shield 1009 IFP PPO DOI, https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-12-01/inNetworkRates/2026-12-01_1009-Blue-Shield-of-California_Blue-Shield-of-California.json.gz (19,998,502 bytes gz, 264,217,718 bytes JSON), extracted 2026-12-21 | 18 | 65175d3c4ca2e7b699760cc622ca883733c0de7c1f975607f52728790b12fb8c | Parser test. 1 hospital (050254), 9 codes, all professional |
+| data/interim/tic/2026-12-01_1009-Blue-Shield-of-California_Blue-Shield-of-California.log.json | same run | – | d316e9bad4a1b6df48c1c1a33a12ff4a855deaede84fe98c4b86d272c4ca9907 | Rows seen and kept, bytes, timing, ijson backend (yajl2_c) |
