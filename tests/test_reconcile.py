@@ -99,3 +99,10 @@ def test_campus_rule_for_050382() -> None:
     assert not campus_dropped("050382", "Blue Shield PPO")  # untagged rows stay
     assert not campus_dropped("050001", "Qvh Ppo/Epo")      # rule is per CCN
     assert CAMPUS_RULES["050382"]["drop_npis"] == {"1063441293"}
+
+
+def test_dry_run_gate() -> None:
+    from reconcile import dry_run_gate
+    assert dry_run_gate(True, pd.Series([0.10, 0.14, 0.16]))       # mean 0.133
+    assert not dry_run_gate(True, pd.Series([0.15, 0.15]))         # mean must be under 0.15
+    assert not dry_run_gate(False, pd.Series([0.05]))              # synthetic must pass too

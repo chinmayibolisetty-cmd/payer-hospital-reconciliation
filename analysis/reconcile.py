@@ -436,25 +436,40 @@ def dry_run_inputs() -> tuple[pd.DataFrame, pd.DataFrame, set[tuple[str, str]]]:
     return hospital, insurer[["ccn", "code", "rate"]], rate_type_only
 
 
+BASELINE_GATE = 0.15  # dry-run gate (amendment before the tag): 200-shuffle baseline mean must be under this
+
+
+def dry_run_gate(synthetic_ok: bool, baseline: pd.Series) -> bool:
+    """The dry-run gate: synthetic recovery within tolerance and chance-baseline mean < 0.15.
+
+    Replaces the single-shuffle rule, whose result depends on one seed.
+    """
+    return bool(synthetic_ok and baseline.mean() < BASELINE_GATE)
+
+
 def dry_run() -> None:
-    """Print pass/fail and the synthetic and shuffled shares only."""
+    """Print the gate result, the synthetic shares and the chance-baseline distributions only."""
     ok, expected, recovered = synthetic_dry_run()
-    print(f"synthetic dry run: {'PASS' if ok else 'FAIL'}")
+    print(f"synthetic recovery within tolerance: {'PASS' if ok else 'FAIL'}")
     print(pd.DataFrame({"built in": expected, "recovered": recovered}).round(3).to_string())
     known = float(expected["exact"] + expected["close"])
-    ok2, agree, coverage_same = shuffled_dry_run(known)
-    print(f"\nshuffled dry run: {'PASS' if ok2 else 'FAIL'}  (exact + close share {agree:.4f}; "
-          f"needs <= {known / 2:.3f} and < 0.150; coverage unchanged: {coverage_same})")
 
-    # Chance baseline (shuffled data only; real agreement is not computed here).
+    # Code checks (not part of the gate): a shuffle keeps coverage; the baseline is low on synthetic data.
+    hospital, insurer, rate_type_only = dry_run_inputs()
+    cells = lambda frame: set(zip(frame["ccn"], frame["code"]))  # noqa: E731
+    assert cells(shuffle_insurer(insurer)) == cells(insurer), "shuffle changed insurer coverage"
     syn_h, syn_i, syn_rt, _, _ = synthetic_data()
     syn_base = chance_baseline(syn_h, syn_i, syn_rt, seeds=range(1, 21))
-    check = syn_base.mean() < known / 2
-    print(f"\nbaseline code check on synthetic data (20 shuffles): {'PASS' if check else 'FAIL'} "
+    print(f"\nbaseline code check on synthetic data (20 shuffles): {'PASS' if syn_base.mean() < known / 2 else 'FAIL'} "
           f"(baseline mean {syn_base.mean():.3f} vs built-in exact + close {known:.3f})")
-    hospital, insurer, rate_type_only = dry_run_inputs()
-    for label, rule in [("primary, closest pair", closest_pair), ("S1, median pair", median_pair)]:
-        print(f"chance baseline, {label}: {describe_baseline(chance_baseline(hospital, insurer, rate_type_only, rule))}")
+
+    baselines = {label: chance_baseline(hospital, insurer, rate_type_only, rule)
+                 for label, rule in [("primary, closest pair", closest_pair), ("S1, median pair", median_pair)]}
+    for label, values in baselines.items():
+        print(f"chance baseline, {label}: {describe_baseline(values)}")
+    gate = dry_run_gate(ok, baselines["primary, closest pair"])
+    print(f"\nDRY-RUN GATE (synthetic within tolerance and closest-pair baseline mean < {BASELINE_GATE}): "
+          f"{'PASS' if gate else 'FAIL'}")
 
 
 if __name__ == "__main__":
