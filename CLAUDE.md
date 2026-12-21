@@ -1,0 +1,47 @@
+# Project rules for Claude Code
+
+## Goal
+Compare the negotiated rates that insurers publish with the rates that hospitals publish for the same California hospitals, services and payers, and measure how often and by how much they disagree. Portfolio project for data analyst / data scientist roles. Builds on `~/Projects/hospital-price-transparency` (the "hospital project").
+
+## Layout
+Folders marked (planned) do not exist yet.
+- `ingest/` Python scripts that bring sources into `data/` and log row counts
+- `data/from_hospital_project/` Parquet exports from the hospital project, written by `ingest/export_from_hospital_project.py`
+- `data/raw/`, `data/processed/` (planned) insurer files (date in file name) and derived data
+- `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
+- `dbt/` (planned) models: staging -> intermediate -> marts
+- `analysis/` (planned) `PLAN.md` (pre-registration), then statistics and results
+- `tests/` (planned) pytest
+- `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose
+
+## Rules
+- Never commit data. In `data/`, only `MANIFEST.md` is tracked. Never commit any `.parquet` or `.duckdb` file, or `.env`.
+- Secrets live only in `.env`. Never print them or put them in code, logs, docs or commit messages.
+- Record every data file in `data/MANIFEST.md` when it is added or replaced.
+- Treat the hospital project as read-only from here: open its DuckDB file with `read_only=True` and change nothing in that repo. To refresh the exports, rerun the export script and update the manifest, including the hospital repo's commit hash.
+- Join `stg_prices` to `int_facility_ccn` on `price_list_id`, never on `facility_id`. A price list can cover several facilities, and `stg_prices.facility_id` names only one of them. The join repeats a rate for each facility on the list, so for hospital-level work first take distinct `ccn, price_list_id` pairs where `is_usable`.
+- The laptop has little free disk space. Never download full insurer files locally; filtering happens in Colab or Codespaces, and only small Parquet files come back.
+- Prefer Parquet over CSV. Keep only needed columns.
+- Python: type hints, docstrings, small functions. Write a pytest for every transform.
+- Explain every statistical choice in a comment (why this model, test or threshold).
+- Before installing a new package, ask me first and add it to `requirements.txt`.
+- The Python environment lives under `~/venvs/`, outside the project.
+- Show me each command before running anything that deletes files or uses the network.
+
+## Decision log
+- Add one line to `docs/decision_log.md` per work session: date, task, what Claude suggested, what I chose and why.
+- Never record a choice I did not make. If something is still open, say so.
+
+## Pre-registration before results
+- Write `analysis/PLAN.md` before computing any insurer-vs-hospital comparison: questions, sample, matching rules, what counts as agreement, exclusions, models, sensitivity checks.
+- I approve the plan, then it is committed and tagged `preregistration-v1`. No result is computed before that tag exists.
+- Before the tag, only look at each source on its own (coverage, formats, data quality). Test the comparison code on shuffled or synthetic data only.
+- Amendments get a decision log entry saying what had been seen at the time, and a new tag (`preregistration-v2`, ...).
+- Anything not in the plan needs a decision log entry and is labeled exploratory.
+
+## Ethics
+- Never present a negotiated rate as a patient's cost.
+- A mismatch between two files is not proof that either party is wrong or acting in bad faith. Report possible benign causes (dates, plan, units, billing class, bundling).
+- Never rank hospitals on price alone; always show quality and data coverage.
+- Report safety-net and rural hospitals separately.
+- No patient-level data, ever.

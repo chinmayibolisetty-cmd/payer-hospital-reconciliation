@@ -1,0 +1,7 @@
+duckdb
+dbt-duckdb
+pandas
+pyarrow
+ijson  # streams large insurer JSON files without loading them into memory
+statsmodels
+pytest
