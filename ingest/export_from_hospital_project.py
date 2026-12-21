@@ -70,9 +70,9 @@ def git(*args: str) -> str:
     ).stdout.strip()
 
 
-def export_query(con: duckdb.DuckDBPyConnection, name: str, query: str) -> int:
+def export_query(con: duckdb.DuckDBPyConnection, name: str, query: str, out_dir: Path) -> int:
     """Write one query to Parquet, verify it matches the source, return its row count."""
-    path = OUT_DIR / f"{name}.parquet"
+    path = out_dir / f"{name}.parquet"
     con.execute(f"copy ({query}) to '{path}' (format parquet, compression zstd)")
     # EXCEPT ALL in both directions: same rows, same values, same number of copies.
     parquet = f"select * from read_parquet('{path}')"
@@ -85,15 +85,15 @@ def export_query(con: duckdb.DuckDBPyConnection, name: str, query: str) -> int:
     return con.execute(f"select count(*) from ({parquet})").fetchone()[0]
 
 
-def main() -> None:
+def main(out_dir: Path = OUT_DIR) -> None:
     """Export every query and print what the manifest needs."""
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     dirty = "yes" if git("status", "--porcelain") else "no"
     print(f"hospital repo commit {git('rev-parse', 'HEAD')} (uncommitted changes: {dirty})")
     with duckdb.connect(str(SOURCE_DB), read_only=True) as con:
         for name, query in EXPORTS.items():
-            rows = export_query(con, name, query)
-            digest = hashlib.sha256((OUT_DIR / f"{name}.parquet").read_bytes()).hexdigest()
+            rows = export_query(con, name, query, out_dir)
+            digest = hashlib.sha256((out_dir / f"{name}.parquet").read_bytes()).hexdigest()
             print(f"{name}.parquet\t{rows} rows\t{digest}")
 
 

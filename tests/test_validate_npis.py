@@ -18,6 +18,7 @@ from validate_npis import (  # noqa: E402
     fetch_npi,
     is_federal,
     keep_npi,
+    check_working_copy,
     load_decisions,
     name_similarity,
     parse_response,
@@ -266,10 +267,25 @@ def test_keep_decision_cannot_rescue_an_excluded_npi() -> None:
 
 
 def test_decisions_are_read_back(tmp_path: Path) -> None:
-    path = tmp_path / "npi_review.csv"
-    assert load_decisions(path) == {}
-    path.write_text(f"ccn,npi,my_decision\n50180,{NPI}, Keep \n")  # as a spreadsheet saves it
-    assert load_decisions(path) == {("050180", NPI): "keep"}
-    path.write_text(f"ccn,npi,my_decision\n050180,{NPI},maybe\n")
+    path = tmp_path / "npi_decisions.csv"
+    path.write_text(f"ccn,npi,my_decision,decision_reason\n50180,{NPI}, Keep ,x\n")
+    assert load_decisions(path) == {("050180", NPI): "keep"}  # as a spreadsheet saves it
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [f"050180,{NPI},maybe,x\n", f"050180,{NPI},,x\n", f"050180,{NPI},keep,x\n050180,{NPI},reject,y\n"],
+)
+def test_bad_decisions_are_refused(tmp_path: Path, rows: str) -> None:
+    path = tmp_path / "npi_decisions.csv"
+    path.write_text("ccn,npi,my_decision,decision_reason\n" + rows)
     with pytest.raises(ValueError):
         load_decisions(path)
+
+
+def test_unsaved_working_copy_decision_stops_the_run(tmp_path: Path) -> None:
+    path = tmp_path / "npi_review.csv"
+    path.write_text(f"ccn,npi,my_decision\n050180,{NPI},keep\n050072,{NPI},\n")
+    check_working_copy(path, {("050180", NPI): "keep"})  # saved: fine
+    with pytest.raises(ValueError):
+        check_working_copy(path, {})

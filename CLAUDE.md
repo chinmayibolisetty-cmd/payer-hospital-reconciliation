@@ -9,6 +9,7 @@ Folders marked (planned) do not exist yet.
 - `data/from_hospital_project/` Parquet exports from the hospital project, written by `ingest/export_from_hospital_project.py`
 - `data/cache/nppes/` cached NPPES API responses, one JSON file per NPI; `data/interim/` intermediate files such as `npi_validated.parquet`
 - `data/raw/`, `data/processed/` (planned) insurer files (date in file name) and derived data
+- `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
 - `analysis/` (planned) `PLAN.md` (pre-registration), then statistics and results

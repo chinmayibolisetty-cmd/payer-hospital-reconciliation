@@ -41,12 +41,13 @@ Fetched 2026-12-20 by `ingest/validate_npis.py` from the [NPPES API](https://npi
 
 | File | One row per | Rows | SHA-256 |
 | --- | --- | --- | --- |
-| data/interim/npi_validated.parquet (rebuilt 2026-12-21 with the state and ownership rules) | hospital (CCN) and NPI | 1115 | 76d4ad2eda9b8880b354d15b2b5de80640301e48cddafbbf70facaf0010f0e2d |
-| data/interim/npi_review.csv | NPI whose owner needs a manual decision | 68 | 34f7a71c4438334a748d50c27adc04211b770e34a85d19b556dfbca4fbbc6d29 |
+| data/interim/npi_validated.parquet (rebuilt 2026-12-21 with the state and ownership rules) | hospital (CCN) and NPI | 1115 | 96e58a3f9198fa5f38790d4dadeaef6ccec5157e743051efd2a898399fa17600 |
+| data/interim/npi_review.csv (working copy) | NPI whose owner needed a manual decision | 68 | 3febf3d5a597c0cf8a972711f595cedacb5672b50fe5db4560163faae66a5b3a |
 
 - Covers 199 of the 200 primary-model hospitals. Kaiser Vacaville (050767) has no NPI in any source, so it has no row.
-- `keep_flag` is true when an NPI passes the type rule (`type_ok`) and either belongs to the hospital (`owned`, explained in `ownership_reason`, which also covers the California rule) or was marked `keep` in review: 633 rows, down from 730 on type alone.
-- `my_decision` in `npi_review.csv` is entered by hand: 7 of 68 rows are decided so far (1 keep, 6 reject). Both checksums change as rows are decided and the script is rerun. The file is not in git, so back it up.
+- `keep_flag` is true when an NPI passes the type rule (`type_ok`) and either belongs to the hospital (`owned`, explained in `ownership_reason`, which also covers the California rule) or was marked `keep` in review: 660 rows, down from 730 on type alone.
+- Decisions come only from `ingest/npi_decisions.csv` (in git): all 68 review rows, 28 keep and 40 reject. `npi_review.csv` is rewritten on every run as a working copy, and the run stops if it holds a decision that is not in `npi_decisions.csv`.
+- `tests/test_rerun_from_clean.py` rebuilds everything in an empty folder, answering NPPES requests from the cache, and checks the kept set against a pinned count (660) and checksum.
 - `suggested_decision` comes from `ingest/npi_suggestions.csv` (in git) and never keeps an NPI by itself.
 - `distance_km` is empty when the state listing has no facility at the NPPES address.
 - 28 NPIs were not found in NPPES (`in_nppes = false`).

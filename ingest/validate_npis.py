@@ -8,13 +8,15 @@ only if it passes three rules:
 2. State: its practice address is in California.
 3. Ownership: it belongs to the linked hospital (see decide_ownership).
 
-Unclear cases go to data/interim/npi_review.csv. They are kept only if a person writes
-"keep" in the my_decision column; reruns read that column and carry it forward.
+Unclear cases are kept only if ingest/npi_decisions.csv (in git) says keep. Every run
+writes data/interim/npi_review.csv as a working copy of the cases with suggestions and
+the decisions so far; decisions are read only from npi_decisions.csv.
 
 Responses are cached in data/cache/nppes/, one JSON file per NPI, and a cached NPI is
 never requested again. Delete a cache file to refresh it.
 
 Usage: python ingest/validate_npis.py
+Needs the exports from ingest/export_from_hospital_project.py.
 """
 
 import json
@@ -32,13 +34,18 @@ import pandas as pd
 from rapidfuzz import fuzz
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPORTS = ROOT / "data" / "from_hospital_project"
-CACHE_DIR = ROOT / "data" / "cache" / "nppes"
-OUT_FILE = ROOT / "data" / "interim" / "npi_validated.parquet"
-REVIEW_FILE = ROOT / "data" / "interim" / "npi_review.csv"
+DATA_DIR = ROOT / "data"
+CACHE_DIR = DATA_DIR / "cache" / "nppes"
+# Data files, relative to the data folder.
+EXPORTS = Path("from_hospital_project")
+CACHE = Path("cache") / "nppes"
+OUT_FILE = Path("interim") / "npi_validated.parquet"
+REVIEW_FILE = Path("interim") / "npi_review.csv"
 # Suggested decisions, judged one NPI at a time from NPPES, state and hospital file names.
 # They only pre-fill the review file; no code keeps an NPI because of them.
 SUGGESTIONS_FILE = Path(__file__).with_name("npi_suggestions.csv")
+# My decision on every NPI that went to review, with a reason. The only source of decisions.
+DECISIONS_FILE = Path(__file__).with_name("npi_decisions.csv")
 
 API_URL = "https://npiregistry.cms.hhs.gov/api/?version=2.1&number={npi}"
 SECONDS_BETWEEN_REQUESTS = 0.3
@@ -52,7 +59,7 @@ ORGANIZATION = "NPI-2"  # NPI-1 is an individual person.
 HOSPITAL_TAXONOMIES = ("282N", "283X", "284")
 
 HOSPITAL_STATE = "CA"
-DECISIONS = ("", "keep", "reject")
+DECISIONS = ("keep", "reject")
 
 EXPECTED_HOSPITALS = 200
 
@@ -82,43 +89,49 @@ GENERIC_WORDS = frozenset(
 ABBREVIATIONS = {"ST": "SAINT", "CTR": "CENTER", "MED": "MEDICAL", "HOSP": "HOSPITAL"}
 DIRECTIONS = frozenset({"NORTH", "SOUTH", "EAST", "WEST", "N", "S", "E", "W"})
 
-# The hospital project's primary model 6.1 sample: acute care hospitals with a comparable
-# commercial rate for a quality-model service, a star rating, beds and county income.
-SAMPLE_QUERY = f"""
-    select distinct h.ccn
-    from read_parquet('{EXPORTS}/analysis_hospitals.parquet') as h
-    join read_parquet('{EXPORTS}/int_facility_ccn.parquet') as l
-        on l.ccn = h.ccn and l.is_usable
-    join read_parquet('{EXPORTS}/stg_prices.parquet') as p using (price_list_id)
-    where h.hospital_type = 'Acute Care Hospitals'
-      and h.has_rating and h.beds > 0 and h.county_income is not null
-      and p.in_quality_model and p.is_comparable_dollar
-      and p.line_of_business in ('Commercial', 'Exchange/individual')
-"""
+def sample_query(exports: Path) -> str:
+    """The hospital project's primary model 6.1 sample.
 
-# One row per hospital and NPI. An NPI found in several sources lists all of them.
-LINKS_QUERY = f"""
-    with sample as ({SAMPLE_QUERY}),
-    facilities as (
-        select l.ccn, f.npi_published, f.npi_directory
-        from read_parquet('{EXPORTS}/int_facility_ccn.parquet') as l
-        join read_parquet('{EXPORTS}/stg_facilities.parquet') as f using (facility_id)
-        where l.is_usable
-    ),
-    links as (
-        select ccn, unnest(npi_published) as npi, 'hospital file' as source from facilities
-        union
-        select ccn, unnest(npi_directory), 'Trilliant' from facilities
-        union
-        select ccn, npi, 'state'
-        from read_parquet('{EXPORTS}/state_ccn_npi_pairs.parquet')
-    )
-    select ccn, trim(npi) as npi, string_agg(distinct source, '; ' order by source) as source
-    from links
-    join sample using (ccn)
-    group by 1, 2
-    order by 1, 2
-"""
+    Acute care hospitals with a comparable commercial rate for a quality-model service, a
+    star rating, beds and county income.
+    """
+    return f"""
+        select distinct h.ccn
+        from read_parquet('{exports}/analysis_hospitals.parquet') as h
+        join read_parquet('{exports}/int_facility_ccn.parquet') as l
+            on l.ccn = h.ccn and l.is_usable
+        join read_parquet('{exports}/stg_prices.parquet') as p using (price_list_id)
+        where h.hospital_type = 'Acute Care Hospitals'
+          and h.has_rating and h.beds > 0 and h.county_income is not null
+          and p.in_quality_model and p.is_comparable_dollar
+          and p.line_of_business in ('Commercial', 'Exchange/individual')
+    """
+
+
+def links_query(exports: Path) -> str:
+    """One row per hospital and NPI. An NPI found in several sources lists all of them."""
+    return f"""
+        with sample as ({sample_query(exports)}),
+        facilities as (
+            select l.ccn, f.npi_published, f.npi_directory
+            from read_parquet('{exports}/int_facility_ccn.parquet') as l
+            join read_parquet('{exports}/stg_facilities.parquet') as f using (facility_id)
+            where l.is_usable
+        ),
+        links as (
+            select ccn, unnest(npi_published) as npi, 'hospital file' as source from facilities
+            union
+            select ccn, unnest(npi_directory), 'Trilliant' from facilities
+            union
+            select ccn, npi, 'state'
+            from read_parquet('{exports}/state_ccn_npi_pairs.parquet')
+        )
+        select ccn, trim(npi) as npi, string_agg(distinct source, '; ' order by source) as source
+        from links
+        join sample using (ccn)
+        group by 1, 2
+        order by 1, 2
+    """
 
 
 def keep_npi(enumeration_type: str | None, taxonomy_code: str | None) -> bool:
@@ -369,11 +382,13 @@ def assign_shared(
     }
 
 
-def load_coordinates(con: duckdb.DuckDBPyConnection) -> dict[tuple[str, str, str], tuple[float, float]]:
+def load_coordinates(
+    con: duckdb.DuckDBPyConnection, exports: Path
+) -> dict[tuple[str, str, str], tuple[float, float]]:
     """Coordinates by address, from the state facility listing."""
     rows = con.execute(
         f"""select address, left(zip_code, 5), latitude, longitude
-            from read_parquet('{EXPORTS}/state_facility_sites.parquet')
+            from read_parquet('{exports}/state_facility_sites.parquet')
             where latitude is not null order by state_facility_id"""
     ).fetchall()
     found: dict[tuple[str, str, str], tuple[float, float]] = {}
@@ -389,7 +404,9 @@ def locate(address: str, zip5: str, coordinates: dict) -> Site:
     return Site(address or "", zip5 or "", latitude, longitude)
 
 
-def load_hospitals(con: duckdb.DuckDBPyConnection, coordinates: dict) -> dict[str, Hospital]:
+def load_hospitals(
+    con: duckdb.DuckDBPyConnection, coordinates: dict, exports: Path
+) -> dict[str, Hospital]:
     """Names and sites of each sample hospital.
 
     Sites are the acute care hospital records with its CCN in the state listing
@@ -403,20 +420,20 @@ def load_hospitals(con: duckdb.DuckDBPyConnection, coordinates: dict) -> dict[st
                    list(distinct f.hospital_name) filter (f.hospital_name is not null) as owners,
                    list(distinct f.published_address)
                        filter (f.published_address is not null) as addresses
-            from read_parquet('{EXPORTS}/int_facility_ccn.parquet') as l
-            join read_parquet('{EXPORTS}/stg_facilities.parquet') as f using (facility_id)
+            from read_parquet('{exports}/int_facility_ccn.parquet') as l
+            join read_parquet('{exports}/stg_facilities.parquet') as f using (facility_id)
             where l.is_usable group by 1
         ),
         state_sites as (
             select ccn, list(distinct city) filter (city is not null) as cities,
                    list((address, left(zip_code, 5), latitude, longitude)) as sites
-            from read_parquet('{EXPORTS}/state_facility_sites.parquet')
+            from read_parquet('{exports}/state_facility_sites.parquet')
             where facility_type = 'GENERAL ACUTE CARE HOSPITAL' group by 1
         )
         select ccn, h.hospital_name, h.health_sys_name, own.locations, own.owners,
                own.addresses, state_sites.cities, state_sites.sites
-        from ({SAMPLE_QUERY}) as s
-        join read_parquet('{EXPORTS}/analysis_hospitals.parquet') as h using (ccn)
+        from ({sample_query(exports)}) as s
+        join read_parquet('{exports}/analysis_hospitals.parquet') as h using (ccn)
         left join own using (ccn)
         left join state_sites using (ccn)
         """
@@ -484,18 +501,38 @@ def add_ownership(
     return out
 
 
-def load_decisions(path: Path = REVIEW_FILE) -> dict[tuple[str, str], str]:
-    """my_decision by (ccn, npi) from the review file, or nothing if there is none yet."""
-    if not path.exists():
-        return {}
+def load_decisions(path: Path = DECISIONS_FILE) -> dict[tuple[str, str], str]:
+    """my_decision by (ccn, npi). Every row must say keep or reject, once."""
     rows = pd.read_csv(path, dtype=str, encoding="utf-8-sig").fillna("")
-    if "my_decision" not in rows:
-        return {}
     values = rows["my_decision"].str.strip().str.lower()
     if bad := sorted(set(values) - set(DECISIONS)):
-        raise ValueError(f"my_decision must be keep, reject or empty, not {bad}")
+        raise ValueError(f"{path.name}: my_decision must be keep or reject, not {bad}")
     # Spreadsheets drop the CCN's leading zero.
-    return dict(zip(zip(rows["ccn"].str.zfill(6), rows["npi"]), values))
+    keys = list(zip(rows["ccn"].str.zfill(6), rows["npi"].str.strip()))
+    if len(set(keys)) != len(keys):
+        raise ValueError(f"{path.name}: an NPI is decided more than once for one hospital")
+    return dict(zip(keys, values))
+
+
+def check_working_copy(path: Path, decisions: dict[tuple[str, str], str]) -> None:
+    """Refuse to overwrite decisions typed into the working copy but not saved.
+
+    The working copy is rewritten on every run, so a decision that exists only there
+    would be lost.
+    """
+    if not path.exists():
+        return
+    rows = pd.read_csv(path, dtype=str, encoding="utf-8-sig").fillna("")
+    typed = {
+        (ccn.zfill(6), npi): value.strip().lower()
+        for ccn, npi, value in zip(rows["ccn"], rows["npi"], rows.get("my_decision", []))
+        if value.strip()
+    }
+    if unsaved := {k: v for k, v in typed.items() if decisions.get(k) != v}:
+        raise ValueError(
+            f"{path.name} has decisions that are not in {DECISIONS_FILE.name}: {unsaved}."
+            " Copy them there (with a reason), then rerun."
+        )
 
 
 def review_rows(
@@ -521,42 +558,51 @@ def review_rows(
     return rows[columns].sort_values(["suggested_decision", "ccn", "npi"])
 
 
-def load_links() -> pd.DataFrame:
+def load_links(exports: Path) -> pd.DataFrame:
     """Every hospital-NPI link for the sample, after checking the sample is complete."""
     with duckdb.connect() as con:
-        n_hospitals = con.execute(f"select count(*) from ({SAMPLE_QUERY})").fetchone()[0]
+        n_hospitals = con.execute(f"select count(*) from ({sample_query(exports)})").fetchone()[0]
         if n_hospitals != EXPECTED_HOSPITALS:
             raise ValueError(f"Expected {EXPECTED_HOSPITALS} hospitals, found {n_hospitals}")
-        return con.execute(LINKS_QUERY).df()
+        return con.execute(links_query(exports)).df()
 
 
-def main() -> None:
-    """Look up every linked NPI, apply both rules and save the results."""
-    links = load_links()
+def main(
+    data_dir: Path = DATA_DIR,
+    get: Callable[[str], dict] = request_json,
+    delay: float = SECONDS_BETWEEN_REQUESTS,
+    decisions_file: Path = DECISIONS_FILE,
+) -> pd.DataFrame:
+    """Look up every linked NPI, apply the rules and decisions, save and return the result."""
+    exports, review_file = data_dir / EXPORTS, data_dir / REVIEW_FILE
+    decisions = load_decisions(decisions_file)
+    check_working_copy(review_file, decisions)
+    links = load_links(exports)
     npis = sorted(links["npi"].unique())
     print(f"{len(links)} links, {len(npis)} NPIs, {links['ccn'].nunique()} hospitals")
     records = []
     for i, npi in enumerate(npis, start=1):
-        records.append(parse_response(npi, fetch_npi(npi)))
+        records.append(parse_response(npi, fetch_npi(npi, data_dir / CACHE, get, delay)))
         if i % 100 == 0:
             print(f"{i}/{len(npis)}", flush=True)
     links = links.merge(pd.DataFrame(records), on="npi", validate="many_to_one")
     with duckdb.connect() as con:
-        coordinates = load_coordinates(con)
-        hospitals = load_hospitals(con, coordinates)
-    decisions = load_decisions()
+        coordinates = load_coordinates(con, exports)
+        hospitals = load_hospitals(con, coordinates, exports)
     validated = add_ownership(links, hospitals, coordinates, decisions)
-    OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    validated.to_parquet(OUT_FILE, index=False)
+    review = review_rows(validated, hospitals, pd.read_csv(SUGGESTIONS_FILE, dtype=str))
+    if gone := set(decisions) - set(zip(review["ccn"], review["npi"])):
+        raise ValueError(f"Decisions for NPIs that are not in review, nothing saved: {gone}")
+    out_file = data_dir / OUT_FILE
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    validated.to_parquet(out_file, index=False)
     print(
-        f"{OUT_FILE.name}: {len(validated)} rows, {validated['type_ok'].sum()} pass the type"
+        f"{out_file.name}: {len(validated)} rows, {validated['type_ok'].sum()} pass the type"
         f" rule, {validated['keep_flag'].sum()} kept"
     )
-    review = review_rows(validated, hospitals, pd.read_csv(SUGGESTIONS_FILE, dtype=str))
-    if gone := {k for k, d in decisions.items() if d} - set(zip(review["ccn"], review["npi"])):
-        raise ValueError(f"Decisions for NPIs no longer in review, file not rewritten: {gone}")
-    review.to_csv(REVIEW_FILE, index=False)
-    print(f"{REVIEW_FILE.name}: {len(review)} rows, {(review['my_decision'] == '').sum()} undecided")
+    review.to_csv(review_file, index=False)
+    print(f"{review_file.name}: {len(review)} rows, {(review['my_decision'] == '').sum()} undecided")
+    return validated
 
 
 if __name__ == "__main__":
