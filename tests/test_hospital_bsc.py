@@ -49,3 +49,16 @@ def test_coverage_counts_cells_once_per_side() -> None:
     assert table.loc["470"].tolist() == [1, 1, 0]
     assert table.loc["85025"].tolist() == [0, 1, 1]
     assert table.loc["total"].tolist() == [1, 2, 1]
+
+
+def test_match_groups_follow_the_product_decision() -> None:
+    from hospital_bsc import MATCHES, match_group
+    assert match_group("unclear", "several products named: EPO/PPO") == "PPO/EPO"
+    assert match_group("unclear", "several products named: HMO/PPO") == "HMO/PPO mix"
+    assert match_group("unclear", "several products named: HMO/EPO/PPO") == "HMO/PPO mix"
+    assert match_group("unclear", "no product named") == "no product named"
+    assert match_group("EPO", "one product named") == "EPO"
+    assert MATCHES["1344 primary"] == {"PPO", "EPO", "PPO/EPO"}
+    assert MATCHES["1344 S3 strict PPO"] == {"PPO"}
+    assert MATCHES["1344 primary"] < MATCHES["1344 S2 broader"]
+    assert "other" not in set().union(*MATCHES.values())  # individual market (EPN) never matches

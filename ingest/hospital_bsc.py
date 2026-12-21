@@ -40,6 +40,17 @@ OUT_OF_SCOPE = re.compile(r"behav")  # behavioral health carve-outs
 # Individual market: Covered California / IFP plans use their own networks (e.g. the
 # Exclusive PPO Network, EPN), not the small-group networks in files 1344 and 1341.
 INDIVIDUAL = re.compile(r"exchange|covered ?ca|\bifp\b|\bqhp\b|individual|(?<!non )(?<!non-)\bepn\b")
+# Product matches per file (decision log 2026-12-21). Blue Shield's EPO uses its Full PPO
+# Network, so EPO and PPO/EPO rows match the PPO file in the primary analysis.
+MATCHES: dict[str, set[str]] = {
+    "1344 primary": {"PPO", "EPO", "PPO/EPO"},
+    "1344 S2 broader": {"PPO", "EPO", "PPO/EPO", "HMO/PPO mix", "no product named"},
+    "1344 S3 strict PPO": {"PPO"},
+    "1341 R1 HMO": {"HMO"},
+}
+# Insurer rates scored for agreement: dollar amounts only. Per diem and percentage rows
+# are routed to the mismatch-cause step as rate-type mismatches.
+DOLLAR_TYPES = {"negotiated", "fee schedule"}
 HMO = re.compile(r"hmo|access ?\+|\btrio\b|\bpos\b|hmopos")
 EPO = re.compile(r"\bepo|eppo|high performance")
 PPO = re.compile(r"(?<!e)ppo|tandem|shared advantage")
@@ -116,6 +127,17 @@ def blue_shield_rows(con: duckdb.DuckDBPyConnection) -> pd.DataFrame:
     return frame
 
 
+def match_group(product: str, reason: str) -> str:
+    """Finer product label used by MATCHES: splits 'unclear' by what it names."""
+    if product != "unclear":
+        return product
+    if reason.endswith(": EPO/PPO"):
+        return "PPO/EPO"
+    if "HMO" in reason:
+        return "HMO/PPO mix"
+    return "no product named"
+
+
 def mapping_table(frame: pd.DataFrame) -> pd.DataFrame:
     """One row per distinct payer/plan name with row counts and the proposed product."""
     return (frame.groupby(["payer_name", "plan_name", "line_of_business", "product", "reason"], dropna=False)
@@ -123,11 +145,13 @@ def mapping_table(frame: pd.DataFrame) -> pd.DataFrame:
             .reset_index().sort_values("rows", ascending=False))
 
 
-def insurer_cells(network: str) -> set[tuple[str, str]]:
-    """(ccn, code) pairs with at least one institutional row in an extracted file."""
+def insurer_cells(network: str, types: set[str] | None = DOLLAR_TYPES) -> set[tuple[str, str]]:
+    """(ccn, code) pairs with at least one institutional row of the given negotiated types."""
     path = next(TIC_DIR.glob(f"2026-12-01_{network}-*.parquet"))
-    frame = pd.read_parquet(path, columns=["ccn", "billing_code", "billing_class"])
+    frame = pd.read_parquet(path, columns=["ccn", "billing_code", "billing_class", "negotiated_type"])
     inst = frame[frame["billing_class"] == "institutional"]
+    if types is not None:
+        inst = inst[inst["negotiated_type"].isin(types)]
     return set(zip(inst["ccn"], inst["billing_code"]))
 
 
@@ -158,11 +182,22 @@ def main() -> None:
     comparable = bsc[bsc["is_comparable_dollar"].astype(bool)]
     print("comparable rows by product and hospital billing_class:\n"
           + comparable.groupby(["product", comparable["billing_class"].fillna("unknown")]).size().unstack(fill_value=0).to_string())
-    for network, product in [("1344", "PPO"), ("1341", "HMO")]:
-        side = comparable[(comparable["product"] == product) & (comparable["billing_class"] != "professional")]
-        table = coverage(set(zip(side["ccn"], side["code"])), insurer_cells(network))
-        print(f"\ncoverage, file {network} (institutional) vs hospital {product}-mapped comparable rows "
-              f"(professional billing class left out):\n{table.to_string()}")
+    comparable = comparable.assign(group=[match_group(p, r) for p, r in zip(comparable["product"], comparable["reason"])])
+    kaiser = set(con.sql(f"select ccn from '{EXPORTS}/analysis_hospitals.parquet' where is_kaiser").df()["ccn"])
+    for name, groups in MATCHES.items():
+        network = name.split()[0]
+        side = comparable[comparable["group"].isin(groups) & (comparable["billing_class"] != "professional")]
+        hospital = set(zip(side["ccn"], side["code"]))
+        dollar = insurer_cells(network)
+        table = coverage(hospital, dollar)
+        # Cells whose insurer institutional rates are all per diem or percentage: rate-type mismatches.
+        rate_type_only = (insurer_cells(network, None) - dollar)
+        print(f"\ncoverage, {name}: file {network} institutional dollar rates vs hospital {sorted(groups)} "
+              f"comparable rows (professional billing class left out):\n{table.to_string()}")
+        both = hospital & dollar
+        print(f"  hospitals with a cell on both sides: {len({c for c, _ in both})}; Kaiser cells on both sides: "
+              f"{sum(c in kaiser for c, _ in both)}; insurer cells with only per diem/percentage rates: "
+              f"{len(rate_type_only)} (with a hospital cell: {len(rate_type_only & hospital)})")
 
 
 if __name__ == "__main__":

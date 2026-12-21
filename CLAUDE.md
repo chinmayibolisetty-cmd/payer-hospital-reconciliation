@@ -15,6 +15,7 @@ Folders marked (planned) do not exist yet.
 - `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results
 - `ingest/bsc_plan_mapping_proposed.csv` hospital-side Blue Shield payer/plan names with row counts and proposed product type, written by `ingest/hospital_bsc.py`
 - `tests/` pytest
+- `docs/guide.md` the build guide (Markdown export); reference for the plan
 - `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose
 
 ## Rules
