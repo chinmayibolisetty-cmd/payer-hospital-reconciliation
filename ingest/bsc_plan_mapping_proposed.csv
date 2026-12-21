@@ -1,0 +1,397 @@
+payer_name,plan_name,line_of_business,product,reason,rows,comparable_rows,hospitals
+blue shield,EPN,Commercial,other,individual market (Covered California / IFP / EPN),1168,1109,8
+blue shield mcr adv,BLUE SHIELD MCR ADV,Medicare Advantage,other,government program,1153,70,8
+blue shield,COMM,Commercial,unclear,no product named,1071,1062,3
+tricare blue shield - all plans,TRICARE BLUE SHIELD - ALL PLANS,Military/VA,other,government program,736,12,5
+blue shield epn,BLUE SHIELD EPN,Commercial,other,individual market (Covered California / IFP / EPN),717,16,7
+blue shield non-epn,BLUE SHIELD NON-EPN,Commercial,unclear,no product named,635,5,3
+blue shield epn - all other plans,BLUE SHIELD EPN - ALL OTHER PLANS,Commercial,other,individual market (Covered California / IFP / EPN),485,5,3
+tricare blue shield-all plans,TRICARE BLUE SHIELD-ALL PLANS,Military/VA,other,government program,453,16,6
+blue shield epn-all other plans,BLUE SHIELD EPN-ALL OTHER PLANS,Commercial,other,individual market (Covered California / IFP / EPN),405,5,2
+blue shield - all other plans,BLUE SHIELD - ALL OTHER PLANS,Commercial,unclear,no product named,336,22,4
+blue shield mcare,BLUE SHIELD MCARE,Medicare,other,government program,333,7,3
+blue shield hmo/pos - all other plans,BLUE SHIELD HMO/POS - ALL OTHER PLANS,Commercial,HMO,one product named,314,2,1
+blue shield epo/ppo,BLUE SHIELD EPO/PPO,Commercial,unclear,several products named: EPO/PPO,314,2,1
+blue shield medi-cal,BLUE SHIELD MEDI-CAL,Medicaid/CHIP,other,government program,260,129,3
+blue shield mcare adv,BLUE SHIELD MCARE ADV,Medicare,other,government program,230,3,1
+blue shield bh mcr adv,BLUE SHIELD BH MCR ADV,Medicare Advantage,other,government program,217,1,1
+tricare blue shield,TRICARE BLUE SHIELD ,Military/VA,other,government program,217,1,1
+blue shield ppo,BLUE SHIELD,Commercial,PPO,one product named,210,21,1
+blue shield,Medicare Managed Care Plan,Medicare Advantage,other,government program,207,135,24
+blue shield-all other plans,BLUE SHIELD-ALL OTHER PLANS,Commercial,unclear,no product named,194,3,3
+blue shield ca,Medicare|All Plans,Medicare,other,government program,177,177,15
+blue shield non epn,BLUE SHIELD NON EPN,Commercial,unclear,no product named,175,3,1
+blue shield epn,BLUE SHIELD EPN ,Commercial,other,individual market (Covered California / IFP / EPN),155,22,2
+blue shield ca,Commercial|Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),139,132,24
+blue shield of california,Blue Shield PPO,Commercial,PPO,one product named,137,120,7
+blue shield of california,Commercial,Commercial,unclear,no product named,137,25,6
+tricare blue shield,TRICARE BLUE SHIELD,Military/VA,other,government program,127,3,1
+blue shield non-epn - all other plans,BLUE SHIELD NON-EPN - ALL OTHER PLANS,Commercial,unclear,no product named,127,2,1
+blue shield of california,Blue Shield HMO Reciprocity,Commercial,HMO,one product named,125,0,4
+blue shield of california,Blue Shield HMO,Commercial,HMO,one product named,123,107,6
+blue shield of california,Medicare Advantage,Medicare Advantage,other,government program,119,82,6
+blue shield,Medicare Advantage,Medicare Advantage,other,government program,118,63,6
+blue shield,Epn Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),114,81,11
+blue shield,HMO/PPO,Commercial,unclear,several products named: HMO/PPO,114,68,5
+blue shield ca,Commercial|All Other Plans,Commercial,unclear,no product named,112,101,19
+blue shield,Ppo/Epo,Commercial,unclear,several products named: EPO/PPO,111,84,9
+blue shield behav hlth,BLUE SHIELD BEHAV HLTH,Commercial,other,behavioral health carve-out,108,0,1
+blue shield,Blue Shield,Commercial,unclear,no product named,96,25,4
+blue cross blue shield,BLUE CROSS HMO,Commercial,excluded,other Blue plan,95,7,4
+blue cross blue shield,BLUE CROSS PPO NON-MCS,Commercial,excluded,other Blue plan,95,7,4
+blue shield,Tandem Ppo/Blue High Performance Ppo/Epo,Commercial,unclear,several products named: EPO/PPO,90,72,6
+blue shield,Epn/Ifp Benefit Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),89,71,6
+blue_shield,QHP,Exchange/individual,other,individual market (Covered California / IFP / EPN),88,75,4
+anthem_blue_cross_blue_shield,MANAGED_CARE,Commercial,excluded,other Blue plan,85,69,4
+sharp comm med grp,BLUE SHIELD HMO,Commercial,HMO,one product named,83,0,4
+bs,BLUE SHIELD PPO,Commercial,PPO,one product named,83,0,4
+blue shield,BLUE SHIELD TANDEM PPO,Commercial,PPO,one product named,83,0,4
+blue shield,BLUE SHIELD HMO,Commercial,HMO,one product named,83,0,4
+blue shield,BLUE SHIELD COVERED CA,Commercial,other,individual market (Covered California / IFP / EPN),83,0,4
+bs,BLUE SHIELD HMO,Commercial,HMO,one product named,83,0,4
+blue shield,BLUE SHIELD PPO,Commercial,PPO,one product named,83,0,4
+sharp rees stealy med grp,BLUE SHIELD HMO,Commercial,HMO,one product named,83,0,4
+imperial county phys med group,BLUE SHIELD HMO,Commercial,HMO,one product named,83,0,4
+ucsd,BLUE SHIELD HMO,Commercial,HMO,one product named,83,0,4
+blue shield non-epn,BLUE SHIELD NON-EPN ,Commercial,unclear,no product named,80,2,1
+blue shield of promise,Blue Shield Of Promise Medi-Cal,Medicaid/CHIP,other,government program,77,77,7
+blue_shield,MANAGED_CARE,Commercial,unclear,no product named,72,72,3
+blue shield of california,Blue Shield Senior Reciprocity,Medicare Advantage,other,government program,70,60,4
+blue shield of california,Blue Shield Value Network,Commercial,unclear,no product named,70,57,4
+blue shield,Hmo/Ppo,Commercial,unclear,several products named: HMO/PPO,69,48,7
+blue cross blue shield,Blue Shield,Commercial,excluded,other Blue plan,64,0,2
+blue shield mcare,BLUE SHIELD MCARE ,Medicare,other,government program,63,1,1
+blue shield ca,Medicare|All Other Plans,Medicare,other,government program,63,63,6
+blue shield,Hmo/Pos,Commercial,HMO,one product named,63,48,6
+"california physicians' service, dba blue shield of california",HMO,Commercial,HMO,one product named,61,60,2
+"california physicians' service, dba blue shield of california",PPO,Commercial,PPO,one product named,61,60,2
+blue shield uc care members,BLUE SHIELD UC CARE MEMBERS,Commercial,unclear,no product named,61,0,1
+blue shield aco,Commercial,Commercial,unclear,no product named,59,0,1
+hills blue shield hmo/ppo,Commercial,Commercial,unclear,several products named: HMO/PPO,59,0,1
+blue shield cpic/epo,Commercial,Commercial,EPO,one product named,59,0,1
+blue shield hmo/ppo,Commercial,Commercial,unclear,several products named: HMO/PPO,59,0,1
+mc blue shield,SHPS SHCV SHME,Commercial,other,government program,57,0,1
+mc blue shield promise health plan,SHPS SHCV SHME,Commercial,other,government program,57,0,1
+blue shield promise,Medi-Cal,Medicaid/CHIP,other,government program,56,36,2
+blue shield hmo,BLUE SHIELD HMO,Commercial,HMO,one product named,52,3,2
+blue shield,HMO/POS,Commercial,HMO,one product named,51,27,5
+blue shield ca,Medicare|BlueShield Promise,Medicare,other,government program,50,35,4
+blue shield of california,Covered California/IFP/PPO,Commercial,other,individual market (Covered California / IFP / EPN),50,18,2
+blue shield of california,HMO,Commercial,HMO,one product named,50,21,2
+blue shield of california,EPO/PPO/Out of State,Commercial,unclear,several products named: EPO/PPO,50,21,2
+anthem_blue_cross_blue_shield,MEDICAID,Medicaid/CHIP,excluded,other Blue plan,50,50,2
+blue shield of california,Blue Shield Senior,Medicare Advantage,other,government program,47,38,3
+blue shield,Non EPN,Commercial,unclear,no product named,46,7,1
+care 1st health plan,BLUE SHIELD PROMISE HEALTH HMO SENIOR,Medicare Advantage,other,government program,46,2,4
+blue shield medicare advantage,MEDICARE HMO/PPO W PASS THRU SHCV SHME,Medicare Advantage,other,government program,45,14,1
+blue shield,Trio Other Commercial Plan,Commercial,HMO,one product named,45,36,3
+blue cross blue shield mcr adv,MEDICARE HMO/PPO W PASS THRU SHCV SHME,Medicare Advantage,excluded,other Blue plan,45,14,1
+blue shield,Hmo,Commercial,HMO,one product named,45,36,3
+blue shield ca,Commercial|ACO Trio,Commercial,HMO,one product named,45,45,9
+blue shield,Hmo/Ppo/Epo,Commercial,unclear,several products named: HMO/EPO/PPO,45,36,3
+blue shield,Blue Shield HMO,Commercial,HMO,one product named,44,24,3
+medi-cal managed care,[BLUE SHIELD PROMISE]|[TERM JUN 2026-DEC 2026],Medicaid/CHIP,other,government program,44,22,4
+medi-cal managed care,[BLUE SHIELD PROMISE]|[TERM JAN 2026-MAY 2026],Medicaid/CHIP,other,government program,44,22,4
+"blue shield of ca, va","Blue Shield of CA, VA",Military/VA,other,government program,44,44,3
+blue shield senior,Managed Medicare,Medicare Advantage,other,government program,43,25,1
+blue shield,HMO/PPO/Covered CA,Commercial,other,individual market (Covered California / IFP / EPN),42,22,1
+blue shield,Hmo/Pos/Ppo,Commercial,unclear,several products named: HMO/PPO,42,27,5
+commercial,[BLUE SHIELD TRIWEST],Military/VA,other,government program,42,42,4
+blue shield hmo,BLUE SHIELD DIGNITY,Commercial,HMO,one product named,42,9,1
+blue shield ifp,EPN,Commercial,other,individual market (Covered California / IFP / EPN),41,21,1
+blue shield,Promise Medicaid Managed Care Plan,Medicaid/CHIP,other,government program,39,0,13
+blue shield medicare advantage,Blue Shield Medicare Managed Care,Medicare Advantage,other,government program,39,11,2
+blue shield of california,BLUE SHIELD COVERED CA,Commercial,other,individual market (Covered California / IFP / EPN),38,31,1
+blue shield of california,Blue Shield Medicare Advantage,Medicare Advantage,other,government program,38,32,1
+blue shield promise medi-cal,Managed Medi-Cal,Medicaid/CHIP,other,government program,38,2,1
+blue shield ppo - all other plans,BLUE SHIELD PPO - ALL OTHER PLANS,Commercial,PPO,one product named,36,0,1
+blue shield eppo,BLUE SHIELD EPPO,Commercial,EPO,one product named,36,0,1
+blue shield of california,Commercial/IFP,Commercial,other,individual market (Covered California / IFP / EPN),34,20,1
+blue shield,PPO/EPO,Commercial,unclear,several products named: EPO/PPO,33,21,4
+blue shield of california,Promise,Commercial,other,government program,33,13,1
+blue shield,Covered California/EPN,Commercial,other,individual market (Covered California / IFP / EPN),33,11,1
+blue shield,HMO & PPO,Commercial,unclear,several products named: HMO/PPO,33,4,1
+blue shield,Managed Medi-Cal,Medicaid/CHIP,other,government program,33,27,2
+blue shield ppo,Blue Shield PPO,Commercial,PPO,one product named,33,20,2
+blue shield of california,Covered California,Commercial,other,individual market (Covered California / IFP / EPN),32,20,1
+"california physicians' service, dba blue shield of california",EPN/IFP,Commercial,other,individual market (Covered California / IFP / EPN),31,30,1
+blue shield hmo,BLUE SHIELD HMO-CALPERS-OTHER MEDICAL GROUP [100610305],Commercial,other,government program,31,0,2
+mc blue shield,SHPS SHEN,Commercial,other,government program,31,0,1
+"california physicians' service, dba blue shield of california",EPO,Commercial,EPO,one product named,31,30,1
+"california physicians' service, dba blue shield of california",POS,Commercial,HMO,one product named,31,30,1
+blue shield ca,Commercial|FFS,Commercial,unclear,no product named,31,31,4
+mc blue shield promise health plan,SHPS SHEN,Commercial,other,government program,31,0,1
+blue shield,Qvh Ppo/Epo,Commercial,unclear,several products named: EPO/PPO,30,24,1
+blue shield,Qvh Hmo/Pos,Commercial,HMO,one product named,30,24,1
+blue shield,Tandem Ppo Other Commercial Plan,Commercial,PPO,one product named,30,24,2
+blue shield,Ich Ppo/Epo,Commercial,unclear,several products named: EPO/PPO,30,24,1
+care 1st health plan,BLUE SHIELD PROMISE HEALTH PLAN MCAL,unclassified,other,government program,30,10,2
+blue shield ca,Medicare|HMO,Medicare Advantage,other,government program,30,30,3
+blue shield,Epn/Covered Ca Other Commercial Plan,Commercial,other,individual market (Covered California / IFP / EPN),30,24,2
+blue shield,Epn - Qvh Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),30,24,1
+blue shield,Epn - Ich Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),30,24,1
+blue shield ca,Medicare|PPO,Medicare Advantage,other,government program,30,30,3
+blue shield,Ich Hmo/Pos,Commercial,HMO,one product named,30,24,1
+blue shield of california,Blue Shield SR,Commercial,unclear,no product named,28,25,2
+blue shield-network,BLUE SHIELD HMO-MMG CALPERS [100602602],Commercial,HMO,one product named,28,4,2
+blue shield of california,EPN,Commercial,other,individual market (Covered California / IFP / EPN),28,15,2
+blue shield of ca,Blue Shield Of CA Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),28,28,2
+blue shield hmo pos / calpers ppo,BLUE SHIELD HMO POS / CALPERS PPO,Commercial,unclear,several products named: HMO/PPO,28,0,1
+blue shield epo ppo - all other plans,BLUE SHIELD EPO PPO - ALL OTHER PLANS,Commercial,unclear,several products named: EPO/PPO,28,0,1
+blue shield of promise,Blue Shield Of Promise Medicare,Medicare,other,government program,27,27,2
+blue shield,Blue Shield PPO,Commercial,PPO,one product named,27,23,2
+blue shield,Tandem Ppo,Commercial,PPO,one product named,27,18,3
+blue shield ppo/epo/hmo - all other plans,BLUE SHIELD PPO/EPO/HMO - ALL OTHER PLANS,Commercial,unclear,several products named: HMO/EPO/PPO,25,20,1
+blue shield ca,Medicaid|All Plans,Medicaid/CHIP,other,government program,25,25,3
+mc blue shield,SHPS SHLJ,Commercial,other,government program,25,0,1
+mc blue shield promise health plan,SHPS SHLJ,Commercial,other,government program,25,0,1
+blue shield promise health,Medicare Advantage,Medicare Advantage,other,government program,24,24,2
+blue shield,EPOPPO,Commercial,unclear,several products named: EPO/PPO,24,24,2
+blue shield-network,BLUE SHIELD HMO-MMG TRIO [100602604],Commercial,HMO,one product named,24,0,2
+blue cross blue shield,BLUE CROSS OUT OF STATE [100720401],Commercial,excluded,other Blue plan,24,18,2
+blue shield ppo,BLUE SHIELD COVERED CALIFORNIA IFP ON EXCHANGE [100610404],Exchange/individual,other,individual market (Covered California / IFP / EPN),24,10,2
+blue shield value network,Commercial,Commercial,unclear,no product named,24,24,1
+blue shield-network,BLUE SHIELD HMO-MMG [100602601],Commercial,HMO,one product named,24,10,2
+blue shield ppo,BLUE SHIELD PPO [100610402],Commercial,PPO,one product named,24,10,2
+blue shield hmo,HPMG-BLUE SHIELD HMO [100610301],Commercial,HMO,one product named,24,10,2
+blue shield hmo,HPMG-BLUE SHIELD HMO TRIO [100602606],Commercial,HMO,one product named,24,0,2
+mc blue shield,SHPS SHGH,Commercial,other,government program,24,0,1
+blue shield,HMOPOS,Commercial,HMO,one product named,24,24,2
+mc blue shield promise health plan,SHPS SHGH,Commercial,other,government program,24,0,1
+blue shield exchange,BLUE SHIELD EXCHANGE ,Exchange/individual,other,individual market (Covered California / IFP / EPN),23,0,1
+blue shield of california,Blue Shield Value Network COV CA,Commercial,unclear,no product named,23,20,1
+care first,Blue Shield Promise Heath Plan Commercial,Commercial,other,government program,23,0,1
+blue shield medicare,BLUE SHIELD MEDICARE,Medicare,other,government program,23,0,1
+blue shield hmo/ppo - all other plans,BLUE SHIELD HMO/PPO - ALL OTHER PLANS,Commercial,unclear,several products named: HMO/PPO,23,0,1
+blue shield of promise,Blue Sheild Of Promise Medi-Cal,Medicaid/CHIP,other,government program,22,22,2
+blue shield-network mcare,BLUE SHIELD MEDICARE ADVANTAGE-MMG [100612701],Medicare Advantage,other,government program,22,6,2
+blue shield,Blue Shield SR,Commercial,unclear,no product named,22,16,2
+blue shield,BLUE SHIELD-ALL  PLANS,Commercial,unclear,no product named,22,19,1
+blue cross blue shield mcare,BLUE CROSS MEDICARE ADV PPO [100712701],Medicare Advantage,excluded,other Blue plan,22,6,2
+blue shield medicare,BLUE SHIELD MEDICARE ADVANTAGE-OTHER MEDICAL GROUP [100611303],Medicare Advantage,other,government program,22,6,2
+blue shield medicare,HPMG-BLUE SHIELD MEDICARE ADVANTAGE [100611301],Medicare Advantage,other,government program,22,6,2
+blue cross blue shield medicare,BCBS MEDICARE ADV PPO [100711305],Medicare Advantage,excluded,other Blue plan,22,6,2
+blue cross blue shield mcr adv,MEDICARE HMO/PPO W PASS THRU SHLJ,Medicare Advantage,excluded,other Blue plan,21,7,1
+blue shield of california,Blue Shield 65 Plus SR HMO,Commercial,other,government program,21,20,1
+blue shield of california,United Healthcare/Blue Shield,Commercial,unclear,no product named,21,0,1
+blue shield,Senior Medicare Managed Care Plan,Medicare Advantage,other,government program,21,15,2
+blue shield medicare advantage,MEDICARE HMO/PPO W PASS THRU SHEN,Medicare Advantage,other,government program,21,7,1
+blue shield medicare advantage,MEDICARE HMO/PPO W PASS THRU SHLJ,Medicare Advantage,other,government program,21,7,1
+blue cross blue shield mcr adv,MEDICARE HMO/PPO W PASS THRU SHEN,Medicare Advantage,excluded,other Blue plan,21,7,1
+blue cross - ar,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - pa (capital),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ri,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - pa (independence),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - sc,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ia (wellmark),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - sd (wellmark),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ut (regence),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - az,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - vt,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue shield epn ip/op only,BLUE SHIELD EPN IP/OP ONLY,Commercial,other,individual market (Covered California / IFP / EPN),20,0,1
+blue cross - wa (premera),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - wv (highmark),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - wy,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue distinction transplant,BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue cross - ok,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ny (excellus),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - dc (carefirst),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue shield - ny highmark northeastern,BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue shield - pa (highmark),BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue shield - wa (regence),BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue cross - ma,BLUE SHIELD COMMERCIAL,Medicare Advantage,excluded,other Blue plan,20,14,1
+blue shield - id (regence),BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue cross - fl,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - md (carefirst),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue shield/bcout ip/op only-all other plans,BLUE SHIELD/BCOUT IP/OP ONLY-ALL OTHER PLANS,Commercial,unclear,no product named,20,0,1
+bcbs generic,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - hi,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - mi,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - de (highmark),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ms,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue shield - ca,BLUE SHIELD EPN,Commercial,other,individual market (Covered California / IFP / EPN),20,12,1
+blue cross - mt,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - nc,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - la,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue shield - ca,BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue cross - al,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ny (anthem),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - nm,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ak (premera),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - il alternate,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross - ks,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue shield - ny highmark western,BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue care network,BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+blue cross - nj (horizon),BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue benefit administrators of massachusetts,BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,20,14,1
+"california physicians' service, dba blue shield of california",Medicare Advantage,Medicare Advantage,other,government program,20,12,2
+blue cross - nd,BLUE SHIELD COMMERCIAL,Commercial,excluded,other Blue plan,20,14,1
+blue cross blue shield mcr adv,MEDICARE HMO/PPO W PASS THRU SHGH,Medicare Advantage,excluded,other Blue plan,19,7,1
+blue shield,ALL PRODUCTS,Commercial,unclear,no product named,19,0,1
+blue shield medicare advantage,MEDICARE HMO/PPO W PASS THRU SHGH,Medicare Advantage,other,government program,19,7,1
+blue shield ca,Commercial|ACO Trio CalPers,Commercial,HMO,one product named,19,19,5
+blue shield mcr adv ip/op only,BLUE SHIELD MCR ADV IP/OP ONLY,Medicare Advantage,other,government program,19,1,1
+blue shield ifp/epn ip/op only,BLUE SHIELD IFP/EPN IP/OP ONLY,Commercial,other,individual market (Covered California / IFP / EPN),19,1,1
+blue shield hmo,Blue Shield HMO,Commercial,HMO,one product named,19,12,1
+blue shield promise mcal ip/op only,BLUE SHIELD PROMISE MCAL IP/OP ONLY,Commercial,other,government program,19,18,1
+blue shield comm ip/op only-all other plans,BLUE SHIELD COMM IP/OP ONLY-ALL OTHER PLANS,Commercial,unclear,no product named,19,1,1
+meritage blue shield 65 plus,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield sante,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield saint agnes,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield promise health,Managed Medi-Cal,Medicaid/CHIP,other,government program,18,18,2
+blue shield promise - imperial,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+sante sub cap-blue shield/sante,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+sante-blue shield/sante,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield,EPO/PPO,Commercial,unclear,several products named: EPO/PPO,18,6,1
+blue shield 65 plus hmo ehs,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield 65 plus hmo first choice,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield hmo-cvmp/medpro,Medicare Advantage,Medicare Advantage,other,government program,18,12,1
+blue shield of california,Blue Shield,Commercial,unclear,no product named,17,14,1
+usoc - us olympic committee,USOC VIK (BSC UC CARE),unclassified,other,government program,17,0,1
+blue shield,BLUE SHIELD OF CA PPO AND BARIATRIC,Commercial,PPO,one product named,17,6,1
+blue shield,BLUE SHIELD OF CA HMO,Commercial,HMO,one product named,17,6,1
+uc aff blue shield sr/sdsm,UC MANAGED CARE ,Commercial,unclear,no product named,17,0,1
+care 1st health plan,BLUE SHIELD PROMISE HEALTH HMO,Commercial,other,government program,17,8,1
+blue shield,Blue Shield Medi-Cal,Medicaid/CHIP,other,government program,17,17,1
+alternate blue shield,BLUE SHIELD OF CA HMO,Commercial,HMO,one product named,17,6,1
+blue shield,Blue Shield Commercial,Commercial,unclear,no product named,17,17,1
+blue shield,BLUE SHIELD OF CA EPN/IFP,Commercial,other,individual market (Covered California / IFP / EPN),17,6,1
+blue shield transplants,BLUE SHIELD OF CA PPO AND BARIATRIC,Commercial,PPO,one product named,17,6,1
+care 1st health plan,BLUE SHIELD PROMISE HEALTH SENIOR,Medicare Advantage,other,government program,17,8,1
+blue shield affinity,Blue Shield Affinity,Commercial,unclear,no product named,17,14,1
+blue shield of california,Blue Shield Value Network Covered California,Commercial,other,individual market (Covered California / IFP / EPN),17,14,1
+blue_shield,HMO/PPO,Commercial,unclear,several products named: HMO/PPO,17,0,1
+blue shield,Blue Shield Covered CA,Commercial,other,individual market (Covered California / IFP / EPN),17,17,1
+mc blue shield generic payor,UC MANAGED CARE ,Commercial,other,government program,17,0,1
+mc blue shield hmo,UC MANAGED CARE ,Commercial,other,government program,17,0,1
+alternate blue shield,BLUE SHIELD OF CA PPO AND BARIATRIC,Commercial,PPO,one product named,17,6,1
+blue shield,Blue Shield Senior,Medicare Advantage,other,government program,17,17,1
+blue shield,BLUE SHIELD COVERED CA TRIO HMO,Commercial,other,individual market (Covered California / IFP / EPN),17,6,1
+blue shield hill,Blue Shield Hill,Commercial,unclear,no product named,17,14,1
+blue shield,BLUE SHIELD OF CALIFORNIA UC CARE / HSP,Commercial,unclear,no product named,17,0,1
+blue shield hmo/pos,BLUE SHIELD HMO/POS,Commercial,HMO,one product named,16,4,2
+blue shield,BLUE SHIELD PPO [3010203],Commercial,PPO,one product named,16,16,1
+blue shield exchange,BLUE SHIELD EXCHANGE,Exchange/individual,other,individual market (Covered California / IFP / EPN),16,13,1
+blue shield of promise,Blue Sheild Of Promise Medicare,Medicare,other,government program,16,16,1
+blue shield promise mcal,BLUE SHIELD PROMISE MCAL,Commercial,other,government program,16,10,2
+blue shield ca,Commercial|Magellan,Commercial,unclear,no product named,16,10,1
+blue shield sr,BLUE SHIELD SR,Commercial,unclear,no product named,16,13,1
+blue shield sr mediconnect,BLUE SHIELD SR Mediconnect,Commercial,unclear,no product named,16,13,1
+blue shield sr other,BLUE SHIELD SR Other,Commercial,unclear,no product named,16,13,1
+blue_shield,HMO,Commercial,HMO,one product named,16,16,1
+blue shield of ca triwest medicare,Blue Shield Of CA TriWest Medicare,Medicare,other,government program,16,16,1
+blue_shield,MEDICAID,Medicaid/CHIP,other,government program,16,16,1
+blue shield of ca,Blue Shield Of CA Medicare,Medicare,other,government program,16,16,1
+blue shield,BLUE SHIELD HMO [3010201],Commercial,HMO,one product named,16,16,1
+blue shield,BLUE SHIELD COVERED CALIFORNIA [3010202],Commercial,other,individual market (Covered California / IFP / EPN),16,12,1
+blue shield,Epn/Ifp Other Commercial Plan,Commercial,other,individual market (Covered California / IFP / EPN),15,9,2
+medi-cal blue shield promise health,Managed Medi-Cal,Medicaid/CHIP,other,government program,15,9,1
+blue shield,EPN/Covered CA Other Commercial Plan,Commercial,other,individual market (Covered California / IFP / EPN),15,12,1
+blue shield,Calpers Other Commercial Plan,Commercial,unclear,no product named,15,12,1
+blue shield senior,Ucd Hb Blue Shield Med Adv,Medicare Advantage,other,government program,15,12,1
+blue shield of va,Blue Shield Of VA,Military/VA,other,government program,15,15,1
+blue shield,Tandem Other Commercial Plan,Commercial,PPO,one product named,15,12,1
+blue shield ca,Commercial|CalPers,Commercial,unclear,no product named,14,14,4
+blue shield medicare advantage hmo,BCBS BLUE CARD OUT OF STATE MEDICARE ADV [1050904],Medicare Advantage,excluded,other Blue plan,14,3,1
+blue shield medicare advantage hmo,BLUE SHIELD MEDICARE ADV OCDC - FKA EPMG [1050902],Medicare Advantage,other,government program,14,3,1
+"blue shield of ca, va","Blue Shield Of CA, VA",Military/VA,other,government program,14,13,1
+blue shield medicare advantage hmo,BLUE SHIELD MEDICARE ADVANTAGE HMO [1050901],Medicare Advantage,other,government program,14,3,1
+care 1st m cal,BLUE SHIELD PROMISE HEALTH PLAN MCAL,unclassified,other,government program,14,0,1
+blue shield,Blue Shield 65 SR HMO,Commercial,HMO,one product named,14,0,1
+blue shield ca,Commercial|HMO,Commercial,HMO,one product named,14,14,4
+generic blue shield payer,SVHMC HB BLUE SHIELD COMMERCIAL,Commercial,unclear,no product named,14,0,1
+desert oasis health care medicare advantage,BLUE SHIELD MEDICARE ADVANTAGE DOHC [1050109],Medicare Advantage,other,government program,14,3,1
+blue shield,Blue Shield CA HMO,Commercial,HMO,one product named,14,13,1
+blue shiled of ca triwest,Blue Shield of CA TriWest Healthcare VA,Military/VA,other,government program,14,14,1
+blue shield ppo,BLUE SHIELD VALUE EXCHANG,Commercial,PPO,one product named,14,7,1
+blue shield of california,Blue Shield HMO/PPO,Commercial,unclear,several products named: HMO/PPO,14,11,1
+blue shield of ca,Blue Shield Of CA Triwest,Military/VA,other,government program,14,14,1
+blue shield of ca,Blue Sheild Of CA Medicare,Medicare,other,government program,14,14,1
+blue shield of california alternate,SVHMC HB BLUE SHIELD TRIO,Commercial,HMO,one product named,14,0,1
+blue shield ca,Commercial|EPN,Commercial,other,individual market (Covered California / IFP / EPN),14,14,1
+blue shield of promise,Blue Shield Of Promise Cal Mediconnect,Commercial,other,government program,13,13,1
+blue shield medicare sr,Blue Shield Medicare SR,Medicare,other,government program,13,10,1
+blue shield promise medi-cal,BLUE SHIELD PROMISE MEDI-CAL [2000501],Medicaid/CHIP,other,government program,13,13,1
+blue shield of ca triwest healthcare ccn,Blue Shield CA Of TriWest Medicare,Medicare,other,government program,13,13,1
+care first,Blue Shield Promise Health Plan Senior,Medicare Advantage,other,government program,13,0,1
+blue shield of ca triwest,Blue Shield Of CA Triwest,Military/VA,other,government program,13,13,1
+blue shield of ca,Blue Shield Of VA,Military/VA,other,government program,13,13,1
+blue shield,Blue Shield CA SR/HMO,Commercial,HMO,one product named,13,10,1
+blue shield of va,Blue Shield of CA TriWest Healthcare VA,Military/VA,other,government program,13,13,1
+blue shield of california/uhc,Blue Shield/UHC,Commercial,unclear,no product named,13,1,1
+blue shield of ca triwest healthcare ccn,Blue Shield Of CA TriWest Healthcare Community Care Network Medicare,Medicare,other,government program,12,12,1
+blue shield,MCRPPO,Commercial,PPO,one product named,12,12,2
+blue shield of ca,Commercial,Commercial,unclear,no product named,12,0,1
+blue shield,Value Network/IFP Benefit Other Commercial Plan,Commercial,other,individual market (Covered California / IFP / EPN),12,9,1
+anthem_blue_cross_blue_shield,MEDICARE,Medicare,excluded,other Blue plan,12,12,3
+blue shield,PHYSMETRICS [3010207],Commercial,unclear,no product named,12,12,1
+blue shield,BCBS BLUE CARD OUT OF STATE [3010205],Commercial,excluded,other Blue plan,12,12,1
+blue shield,PFFS,Commercial,unclear,no product named,12,12,2
+blue shield,MCRSNP,Commercial,unclear,no product named,12,12,2
+blue shield of promise,Blue Sheild Of Promise Duals,Commercial,other,government program,12,12,1
+blue shield,MCRHMO,Commercial,HMO,one product named,12,12,2
+blue shield ca,Commercial|DHMF,Commercial,unclear,no product named,12,12,1
+care 1st,Medicare|BlueShield Promise,Medicare,other,government program,12,9,1
+blue shield,MCRPOS,Commercial,unclear,no product named,12,12,2
+blue shield,ALPHA CARE MED GROUP - BS [3010209],Commercial,unclear,no product named,12,12,1
+blue shield,LASALLE MED GROUP - BS [3010208],Commercial,unclear,no product named,12,12,1
+blue shield ca,Medicare|Promise,Medicare,other,government program,12,9,1
+blue shield,BS COV CA OCDC - FKA EPMG [3010206],Commercial,unclear,no product named,12,12,1
+blue shield promise,BLUE SHIELD PROMISE (FKA CARE1ST HEALTHPLAN MEDI-CAL),Medicaid/CHIP,other,government program,12,11,1
+desert oasis health care,BLUE SHIELD HMO POS DOHC [3000104],Commercial,HMO,one product named,12,3,1
+care first health plan,BLUE SHIELD PROMISE HEALTHPLAN MCAL,Commercial,other,government program,12,0,1
+blue shield,Blue Shield EPN,Commercial,other,individual market (Covered California / IFP / EPN),12,11,1
+blue shield,BLUE SHIELD HMO OCDC - FKA EPMG [3010204],Commercial,HMO,one product named,12,12,1
+blue sheid of promise,Blue Shield Of Promise Medi-Cal,Medicaid/CHIP,other,government program,11,10,1
+blue shield ca,Medicare|Sea View,Medicare,other,government program,11,8,1
+blue cross blue shield,BLUE CROSS BLUE SHIELD FEDERAL [100710401],Commercial,excluded,other Blue plan,11,8,1
+blue shield of california,EPN Network,Commercial,other,individual market (Covered California / IFP / EPN),11,2,1
+blue shield ca,Medicare|Trauma,Medicare,other,government program,10,10,1
+blueshield,Medicare|Trauma,Medicare,other,government program,10,10,1
+blue shield epn,Blue Shield EPN,Commercial,other,individual market (Covered California / IFP / EPN),10,8,1
+blue shield-all plans,BLUE SHIELD-ALL PLANS,Commercial,unclear,no product named,10,9,1
+blue shield value network exchange,Blue Shield Value Network Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),10,7,1
+blue shield ppo-all plans,BLUE SHIELD PPO-ALL PLANS,Commercial,PPO,one product named,10,0,1
+blue shield 65 plus,Blue Shield 65 Plus,Commercial,other,government program,10,7,1
+blue shield ca,Commercial|PPO Tandem,Commercial,PPO,one product named,10,10,2
+blue shield medicare,Blue Shield Medicare,Medicare,other,government program,10,7,1
+blue shield hmo/ppo,Blue Shield HMO/PPO,Commercial,unclear,several products named: HMO/PPO,10,7,1
+blue shield commercial,Blue Shield Commercial,Commercial,unclear,no product named,10,8,1
+blue shield,PPO,Commercial,PPO,one product named,9,9,1
+blue shield,Medicaid Managed Care Plan,Medicaid/CHIP,other,government program,9,0,2
+blue shield,HMO,Commercial,HMO,one product named,9,9,1
+blue shield,Exchange,Exchange/individual,other,individual market (Covered California / IFP / EPN),9,9,1
+blue shield,Transplant,Commercial,unclear,no product named,9,0,3
+care first health plan,BLUE SHIELD PROMISE HEALTH PLAN MCAL,Commercial,other,government program,9,0,1
+blue shield,All Products,Commercial,unclear,no product named,9,9,2
+blue shield of california,Medi-Cal,Medicaid/CHIP,other,government program,9,0,1
+blue shield epo/ppo - all other plans,BLUE SHIELD EPO/PPO - ALL OTHER PLANS,Commercial,unclear,several products named: EPO/PPO,8,2,1
+blue shield epo/ppo-all other plans,BLUE SHIELD EPO/PPO-ALL OTHER PLANS,Commercial,unclear,several products named: EPO/PPO,8,0,1
+blue shield of ca,Medicare Advantage,Medicare Advantage,other,government program,7,7,1
+blue shield,Covered California,Commercial,other,individual market (Covered California / IFP / EPN),6,0,1
+blue_shield,PROMISE|MEDICARE,Medicare,other,government program,6,6,2
+blue shield,Covered California Other Commercial Plan,Commercial,other,individual market (Covered California / IFP / EPN),6,3,1
+blue shield promise comm/medicare,Blue Shield Promise Comm/Medicare,Medicare,other,government program,6,0,1
+blue shield,Ucd Hb Blue Shield Referred,Commercial,unclear,no product named,6,3,1
+blue shield,Ucd Hb Blue Shield Ifp,Commercial,other,individual market (Covered California / IFP / EPN),6,3,1
+blue shield,TRICARE,Military/VA,other,government program,6,6,2
+ufcw,Ucd Hb Blue Shield Referred,unclassified,other,government program,6,3,1
+alternate blue shield,BLUE SHIELD MEDICARE ADVANTAGE ,Medicare Advantage,other,government program,5,0,1
+blue shield,BLUE SHIELD MEDICARE ADVANTAGE ,Medicare Advantage,other,government program,5,0,1
+blue shield,"HERITAGE PROVIDER NETWORK, INC MEDICARE ADVANTAGE",Medicare Advantage,other,government program,5,0,1
+blue shield ca,Commercial|PPO,Commercial,PPO,one product named,5,5,1
+blue shield,PRIMECARE MEDICAL NETWORK MEDICARE ADVANTAGE,Medicare Advantage,other,government program,5,0,1
+blue shield promise medi-cal,Blue Shield Promise Medi-Cal,Medicaid/CHIP,other,government program,4,0,1
+blue shield of ca,Blue Shield Of CA Commercial HMO POS,Commercial,HMO,one product named,4,0,1
+blue shield,Ucd Hb Blue Shield Calpers,Commercial,unclear,no product named,3,3,1
+blue shield,Ca Promise Medicaid Managed Care Plan,Medicaid/CHIP,other,government program,3,0,1
+blue shield,"HERITAGE PROVIDER NETWORK, INC COMMERCIAL",Commercial,unclear,no product named,3,0,1
+blue shield,Promise Health Plan Medicaid Managed Care Plan,Medicaid/CHIP,other,government program,3,0,1
+blue shield - asc,All Commercial Plans,Commercial,unclear,no product named,3,3,1
+blue shield promise,CARE 1ST HEALTHPLAN MEDICARE ADVANTAGE (BS PROMISE),Medicare Advantage,other,government program,3,0,1
+sheet metal workers union(smw),Ucd Hb Blue Shield Referred,unclassified,other,government program,3,3,1
+blue shield of ca,Blue Shield Of CA Commercial,Commercial,unclear,no product named,3,0,1
+pipe trades,Ucd Hb Blue Shield Referred,unclassified,other,government program,3,3,1
+blue shield of california,All Products,Commercial,unclear,no product named,2,2,1
+blue shield of california,IFP-EPN,Commercial,other,individual market (Covered California / IFP / EPN),2,2,1
+,Blue Shield HMO,,other,government program,1,1,1

@@ -12,7 +12,8 @@ Folders marked (planned) do not exist yet.
 - `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
-- `analysis/` (planned) `PLAN.md` (pre-registration), then statistics and results
+- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results
+- `ingest/bsc_plan_mapping_proposed.csv` hospital-side Blue Shield payer/plan names with row counts and proposed product type, written by `ingest/hospital_bsc.py`
 - `tests/` pytest
 - `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose
 
