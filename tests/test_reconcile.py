@@ -106,3 +106,36 @@ def test_dry_run_gate() -> None:
     assert dry_run_gate(True, pd.Series([0.10, 0.14, 0.16]))       # mean 0.133
     assert not dry_run_gate(True, pd.Series([0.15, 0.15]))         # mean must be under 0.15
     assert not dry_run_gate(False, pd.Series([0.05]))              # synthetic must pass too
+
+
+def test_ccn_type_and_name_similarity() -> None:
+    from reconcile import TAXONOMY_TYPE, ccn_type, full_name_similarity
+    assert ccn_type("Acute Care Hospitals", "MEMORIALCARE LONG BEACH MEDICAL CENTER") == "general acute"
+    assert ccn_type("Acute Care Hospitals", "LOMA LINDA UNIVERSITY CHILDREN'S HOSPITAL") == "children's"
+    assert ccn_type("Childrens", "VALLEY CHILDREN'S HOSPITAL") == "children's"
+    assert TAXONOMY_TYPE["282NC2000X"] == "children's" and TAXONOMY_TYPE["282NR1301X"] == "general acute"
+    # a shared place word is not a match; the same name is
+    assert full_name_similarity({"LOS", "ANGELES", "COUNTY", "OLIVE", "VIEW", "UCLA"}, {"LOS", "ANGELES"}) < 0.85
+    assert full_name_similarity({"UCI", "LAKEWOOD"}, {"UCI", "LAKEWOOD"}) == 1.0
+
+
+def test_at_own_site() -> None:
+    from reconcile import at_own_site
+    keys = {"050168": {("101", "92835")}}
+    assert at_own_site("050168", "101 E VALENCIA MESA DR", "92835", keys) is True
+    assert at_own_site("050168", "2767 E IMPERIAL HWY", "92821", keys) is False
+    assert at_own_site("050999", "1 MAIN ST", "90000", keys) is None
+
+
+DATA = Path(__file__).resolve().parents[1] / "data" / "interim" / "npi_validated.parquet"
+
+
+@pytest.mark.skipif(not DATA.exists(), reason="needs data/interim/npi_validated.parquet")
+def test_miller_childrens_npi_is_dropped_for_long_beach_memorial() -> None:
+    from reconcile import multi_site_npis, npi_exclusions
+    excluded = npi_exclusions()
+    row = excluded[(excluded.ccn == "050485") & (excluded.npi == "1477596583")]
+    assert len(row) == 1 and row.iloc[0]["rule"] == "type"
+    flagged = set(zip(multi_site_npis().ccn, multi_site_npis().npi))
+    assert ("050135", "1023010113") in flagged  # Hollywood / Van Nuys / Culver City
+    assert ("050025", "1497021265") in flagged and ("050168", "1891904942") in flagged

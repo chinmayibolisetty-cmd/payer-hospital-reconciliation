@@ -51,6 +51,124 @@ CAMPUS_RULES: dict[str, dict] = {
     "050382": {"keep_tag": "ich", "drop_tags": {"qvh"}, "drop_npis": {"1063441293"}},
 }
 
+# NPI-to-CCN rule (amendment after hand check round 2): an insurer NPI is dropped for a CCN if
+# (a) its primary taxonomy is a different hospital type than the CCN, or (b) one of its NPPES
+# other names names another hospital that has its own CCN (and fits it better than the CCN).
+TAXONOMY_TYPE = {
+    "282N00000X": "general acute", "282NR1301X": "general acute",  # rural acute care is general acute
+    "282NC2000X": "children's", "282NC0060X": "critical access", "282NW0100X": "women's",
+    "283X00000X": "rehabilitation", "284300000X": "special",
+}
+
+
+def ccn_type(hospital_type: str, hospital_name: str) -> str:
+    """Hospital type of a CCN, in the same classes as TAXONOMY_TYPE.
+
+    A name with "CHILDREN" counts as children's even where CMS types it as acute care
+    (e.g. Loma Linda University Children's Hospital, 050778).
+    """
+    if hospital_type == "Childrens" or "CHILDREN" in hospital_name.upper():
+        return "children's"
+    if hospital_type == "Critical Access Hospitals":
+        return "critical access"
+    return "general acute"
+
+
+def site_keys() -> dict[str, set[tuple[str, str]]]:
+    """(house number, ZIP) of every state-listed site, by CCN."""
+    import validate_npis as vn
+    sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["ccn", "address", "zip_code"]).dropna()
+    keys: dict[str, set[tuple[str, str]]] = {}
+    for ccn, address, zip_code in sites.itertuples(index=False):
+        number = vn.street_number(address)
+        if number:
+            keys.setdefault(ccn, set()).add((number, str(zip_code)[:5]))
+    return keys
+
+
+def at_own_site(ccn: str, address: str | None, zip5: str | None, keys: dict[str, set[tuple[str, str]]]) -> bool | None:
+    """Is the NPI registered at one of its CCN's state-listed sites? None if the CCN has no site."""
+    import validate_npis as vn
+    if ccn not in keys:
+        return None
+    return (vn.street_number(address or ""), str(zip5 or "")[:5]) in keys[ccn]
+
+
+def full_name_similarity(left: set[str], right: set[str]) -> float:
+    """Symmetric token-sort similarity (0-1) of two word sets.
+
+    Unlike the token-set score used for ownership, a name that is only a subset of another
+    ("LOS ANGELES COUNTY ..." vs "LOS ANGELES COMMUNITY") does not score 1, so a shared place
+    or brand word alone cannot make an NPI name "another hospital".
+    """
+    from rapidfuzz import fuzz
+    if not left or not right:
+        return 0.0
+    return fuzz.token_sort_ratio(" ".join(sorted(left)), " ".join(sorted(right))) / 100
+
+
+def npi_exclusions() -> pd.DataFrame:
+    """Kept (ccn, npi) links dropped by the NPI-to-CCN rule, with the reason."""
+    import validate_npis as vn
+    links = pd.read_parquet(NPI_FILE)
+    links = links[links["keep_flag"]]
+    hospitals = pd.read_parquet(hb.EXPORTS / "analysis_hospitals.parquet", columns=["ccn", "hospital_name", "hospital_type"])
+    info = hospitals.set_index("ccn")
+    hospital_words = {c: vn.words(n) for c, n in zip(hospitals["ccn"], hospitals["hospital_name"])}
+    keys = site_keys()
+    rows = []
+    for link in links.itertuples(index=False):
+        own = info.loc[link.ccn] if link.ccn in info.index else None
+        own_type = ccn_type(own["hospital_type"], own["hospital_name"]) if own is not None else "general acute"
+        npi_type = TAXONOMY_TYPE.get(link.taxonomy_code, "other")
+        if npi_type != own_type:
+            rows.append({"ccn": link.ccn, "npi": link.npi, "rule": "type",
+                         "reason": f"taxonomy {link.taxonomy_code} ({npi_type}) vs CCN type {own_type}"})
+            continue
+        for name in str(link.other_names or "").split("; "):
+            name_words = vn.words(name)
+            if not name_words:
+                continue
+            own_score = full_name_similarity(name_words, hospital_words.get(link.ccn, set()))
+            best_other, other_ccn = max(((full_name_similarity(name_words, w), c) for c, w in hospital_words.items()
+                                         if c != link.ccn), default=(0.0, None))
+            # Guard: a name match alone is not enough if the NPI is registered at its own CCN's site
+            # (St. Mary, Mission, Sierra Vista share only a saint, brand or place word).
+            if (best_other >= vn.NAME_THRESHOLD and best_other > own_score
+                    and at_own_site(link.ccn, link.address, link.zip5, keys) is False):
+                rows.append({"ccn": link.ccn, "npi": link.npi, "rule": "other name",
+                             "reason": f"other name '{name}' fits {other_ccn} {info.loc[other_ccn, 'hospital_name']} "
+                                       f"({best_other:.2f} vs own {own_score:.2f})"})
+                break
+    return pd.DataFrame(rows, columns=["ccn", "npi", "rule", "reason"])
+
+
+def multi_site_npis() -> pd.DataFrame:
+    """Kept (ccn, npi) links whose NPI is registered to several sites, for sensitivity check S8.
+
+    Flagged if (1) the state files tie the NPI to sites at more than one address, or (2) its
+    NPPES address is not any state-listed site of its CCN (registered at another site).
+    """
+    import validate_npis as vn
+    links = pd.read_parquet(NPI_FILE)
+    links = links[links["keep_flag"]]
+    pairs = pd.read_parquet(hb.EXPORTS / "state_ccn_npi_pairs.parquet", columns=["npi", "state_facility_id"]).dropna()
+    sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["state_facility_id", "address", "zip_code"])
+    sites["key"] = [(vn.street_number(a or ""), str(z)[:5]) for a, z in zip(sites["address"], sites["zip_code"])]
+    addresses = pairs.merge(sites, on="state_facility_id").groupby("npi")["key"].nunique()
+    keys = site_keys()
+    rows = []
+    for link in links.itertuples(index=False):
+        reasons = []
+        if addresses.get(link.npi, 0) > 1:
+            reasons.append(f"state files tie it to {addresses[link.npi]} site addresses")
+        if at_own_site(link.ccn, link.address, link.zip5, keys) is False:
+            reasons.append(f"registered at {link.address}, {link.city}, not a state-listed site of the CCN")
+        if reasons:
+            rows.append({"ccn": link.ccn, "npi": link.npi, "reason": "; ".join(reasons)})
+    return pd.DataFrame(rows, columns=["ccn", "npi", "reason"])
+
+
 SERVICE_GROUP = {
     "29881": "procedures", "45378": "procedures", "66984": "procedures",
     "70553": "imaging", "73721": "imaging", "74177": "imaging", "77067": "imaging",
@@ -136,7 +254,7 @@ def extract_path(network: str) -> Path:
     return next(TIC_DIR.glob(f"2026-12-01_{network}-*.parquet"))
 
 
-def insurer_rows(network: str = "1344") -> tuple[pd.DataFrame, set[tuple[str, str]]]:
+def insurer_rows(network: str = "1344", exclude_multi_site: bool = False) -> tuple[pd.DataFrame, set[tuple[str, str]]]:
     """Insurer rows passing the primary rules, and the rate-type-only cells.
 
     Rules: institutional; setting by code type; no 26/TC modifier; not expired.
@@ -152,6 +270,10 @@ def insurer_rows(network: str = "1344") -> tuple[pd.DataFrame, set[tuple[str, st
     expires = pd.to_datetime(frame["expiration_date"], errors="coerce")
     not_expired = expires.isna() | (expires >= TOC_DATE) | frame["expiration_date"].eq("9999-12-31")
     other_campus = frame.apply(lambda r: r["npi"] in CAMPUS_RULES.get(r["ccn"], {}).get("drop_npis", set()), axis=1)
+    excluded = set(zip(*[npi_exclusions()[c] for c in ("ccn", "npi")]))
+    if exclude_multi_site:  # S8
+        excluded |= set(zip(*[multi_site_npis()[c] for c in ("ccn", "npi")]))
+    other_campus |= pd.Series([(c, n) in excluded for c, n in zip(frame["ccn"], frame["npi"])], index=frame.index)
     frame = frame[setting_ok & no_component & not_expired & ~other_campus].rename(
         columns={"billing_code": "code", "negotiated_rate": "rate"})
     dollar = frame[frame["negotiated_type"].isin(hb.DOLLAR_TYPES)]
@@ -215,9 +337,11 @@ MATCH_NETWORK = {"1344 primary": "1344", "1344 S2 broader": "1344", "1344 S3 str
 def coverage_counts() -> pd.DataFrame:
     """Cells on both sides, hospital only, insurer only, under all matching rules (counts only)."""
     rows = []
-    for match, network in MATCH_NETWORK.items():
-        insurer, rate_type_only = insurer_rows(network)
-        hospital = hospital_rows(match)
+    runs = [(m, n, False, True) for m, n in MATCH_NETWORK.items()]
+    runs += [("1344 S7 facility only", "1344", False, False), ("1344 S8 no multi-site NPIs", "1344", True, True)]
+    for match, network, multi_site, unknown in runs:
+        insurer, rate_type_only = insurer_rows(network, exclude_multi_site=multi_site)
+        hospital = hospital_rows(match if match in MATCH_NETWORK else "1344 primary", keep_unknown_billing=unknown)
         i, h = set(zip(insurer["ccn"], insurer["code"])), set(zip(hospital["ccn"], hospital["code"]))
         rows.append({"match": match, "both": len(i & h), "hospital only": len(h - i), "insurer only": len(i - h),
                      "hospitals on both": len({c for c, _ in i & h}),

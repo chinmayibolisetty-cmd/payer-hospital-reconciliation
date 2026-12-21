@@ -47,7 +47,13 @@ The design is descriptive. No direction is hypothesized, and neither side is ass
 - **Campus rule (amendment after hand check round 1):** a CCN can cover several campuses. Where a hospital plan name carries a campus tag, or an insurer NPI is registered at another campus's address, only rows of the CCN's named campus are paired (`CAMPUS_RULES` in analysis/reconcile.py).
   - Only 050382 (Emanate Health Inter-Community) needs the rule. Its "Ich" rows (the CCN's named hospital) stay in the primary. "Qvh" (Queen of the Valley, West Covina) rows and insurer NPI 1063441293 (registered in West Covina) are dropped for this CCN, in every match.
   - No other CCN has campus-tagged plan names in any match. Scripps (SHCV, SHME, SHLJ, SHGH, SHEN), UC Davis, Salinas Valley and Dominican tags appear only on government, union, individual-market or unlabeled rows.
-  - Two other paired CCNs use NPIs registered at a second address. 050025 UC San Diego (Hillcrest and La Jolla) and 050168 St. Jude (Fullerton and a Brea site) have no campus tags and are left as they are.
+  - Two other paired CCNs use NPIs registered at a second address: 050025 UC San Diego (Hillcrest and La Jolla) and 050168 St. Jude (Fullerton and a Brea site). They have no campus tags, stay in the primary, and are excluded in S8.
+- **NPI-to-CCN rule (amendment after hand check round 2):** an insurer NPI is dropped for a CCN, in every match, if either of these holds:
+  - **(a) Type:** its primary taxonomy is a different hospital type than the CCN. Types: general acute (282N00000X, 282NR1301X), children's (282NC2000X), critical access (282NC0060X), women's (282NW0100X), rehabilitation (283X00000X), special (284300000X). A CCN is children's if CMS types it so or its name contains "CHILDREN" (e.g. Loma Linda University Children's, 050778, which CMS types as acute care), critical access if CMS types it so, and general acute otherwise.
+  - **(b) Other name:** one of its NPPES other names fits another hospital with its own CCN. That means symmetric token-sort similarity of at least 0.85, better than the fit to its own CCN, and the NPI is not registered at a state-listed site of its own CCN.
+    - *Why the guard:* without it, six NPIs registered at their own hospitals matched other hospitals that share only a saint, brand or place word (e.g. St. Mary Apple Valley vs. St. Mary Long Beach; Mission Viejo vs. Mission Community).
+    - *Why token-sort, not token-set:* token-set similarity scores a name that is a subset of another as a perfect match, so "Los Angeles County Olive View" would have matched "Los Angeles Community".
+  - **Effect:** (a) removes 40 of the 660 kept links, (b) none. In 1344, 3 NPIs lose 42 institutional rows: 1477596583 (Miller Children's) for 050485, and the rehabilitation NPIs 1942404165 (St. Jude) and 1003956913 (Mission). No pair cell is lost.
 
 ### Insurer key (hospital side)
 - **Join:** `stg_prices` joins `int_facility_ccn` on `price_list_id` (distinct `ccn, price_list_id` where `is_usable`), never on `facility_id`.
@@ -162,9 +168,10 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 | S5 | Exclude pairs whose hospital match rests only on Trilliant-only NPIs (441 of the 660 kept NPIs are Trilliant-only) | NPIs confirmed by the hospital's own file or the state files are stronger evidence |
 | S6 | Exclude Kaiser hospitals and stale hospital files (`is_stale_file`) | Kaiser mainly serves its own plan; stale files are a timing cause |
 | S7 | Exclude hospital rows with unknown billing class | An unknown billing class could hide professional fees |
+| S8 | Exclude insurer rows from NPIs registered to several campuses or sites: the state files tie the NPI to sites at more than one address, or its NPPES address is not a state-listed site of its CCN (92 of 660 kept links; e.g. 1023010113 Hollywood/Van Nuys/Culver City, UC San Diego's La Jolla NPIs, St. Jude's Brea NPI, UCI's Lakewood NPI) | A rate from a multi-site NPI may belong to another campus |
 | R1 | 1341 HMO vs. hospital HMO rows, reported separately | Replication on a second product, largely the same contracts |
 
-Agreement shares and their intervals are rerun for every check, S1–S7 and R1. The predictors model is rerun only for S1 and S2 (S3 has too few pairs for 8 parameters).
+Agreement shares and their intervals are rerun for every check, S1–S8 and R1 (S7 and S8 are agreement shares only). The predictors model is rerun only for S1 and S2 (S3 has too few pairs for 8 parameters).
 
 ## 9. Mismatch causes for Step 5 (guide Step 5; to be final before any labeling)
 
@@ -188,6 +195,12 @@ Pairs routed here directly:
   - Shuffled: PASS. Before the round-1 fixes the exact + close share was 0.146. After them it is 0.1496 (38 of 254), against a limit of 0.277 and 0.15; coverage was unchanged. One more agreeing pair would have failed the rule. The closest-pair rule finds some agreement by chance even between different hospitals, which is why the chance baseline and S1 exist.
   - Under all primary rules, after the round-1 fixes: 254 pairs on both sides from 37 hospitals, 59 hospital-only and 616 insurer-only cells, and 3 rate-type mismatches with a hospital cell. Before the fixes: 267, 39, 71, 603.
   - Other matches after the fixes (both sides): S2 523, S3 135, R1 225.
+  - After hand check round 2 (NPI-to-CCN rule; S7 and S8 added). Pairs on both sides / hospital only / insurer only / hospitals:
+    - primary 254 / 59 / 616 / 37 (unchanged);
+    - S2 523; S3 135; R1 225;
+    - S7 223 / 48 / 647 / 29;
+    - S8 230 / 83 / 530 / 33.
+  - Dry-run gate after round 2: PASS. Synthetic recovered exactly; chance baseline (closest pair) mean 0.137, 95% range 0.098–0.177; median pair 0.113 (0.075–0.150).
 - **Matching tests (guide Step 3):**
   - each provider group maps to at most one CCN, or is flagged as system-wide;
   - no professional rates in the pairs;
@@ -200,7 +213,7 @@ Pairs routed here directly:
   - two campuses of 050382 mixed: 4.
 
   The other 38 were correct.
-- **Hand check round 2** (seed 20261222; analysis/handcheck_keys.csv): 50 fresh primary pairs (18 also drawn in round 1), stratified by service group and hospital system with a fixed seed, checked on matching keys only (hospital, NPI, NPPES name, network, hospital payer/plan name, product mapping, code, setting, billing class, modifier, file dates). Rates stay hidden before the tag; rate-level gold labels come after the tag, in Step 5.
+- **Hand check round 2** (seed 20261222; analysis/handcheck_round2.csv): 48 yes, 1 no (row 32: insurer NPI 1477596583 is Miller Children's, a separate hospital; fixed by the NPI-to-CCN rule), 1 unsure (row 39: NPI 1023010113 covers Hollywood, Van Nuys and Culver City; kept, and excluded in S8). 50 fresh primary pairs (18 also drawn in round 1), stratified by service group and hospital system with a fixed seed, checked on matching keys only (hospital, NPI, NPPES name, network, hospital payer/plan name, product mapping, code, setting, billing class, modifier, file dates). Rates stay hidden before the tag; rate-level gold labels come after the tag, in Step 5.
 
 ## 11. Reporting and ethics
 
