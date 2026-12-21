@@ -74,24 +74,87 @@ def ccn_type(hospital_type: str, hospital_name: str) -> str:
     return "general acute"
 
 
-def site_keys() -> dict[str, set[tuple[str, str]]]:
-    """(house number, ZIP) of every state-listed site, by CCN."""
-    import validate_npis as vn
-    sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["ccn", "address", "zip_code"]).dropna()
-    keys: dict[str, set[tuple[str, str]]] = {}
-    for ccn, address, zip_code in sites.itertuples(index=False):
-        number = vn.street_number(address)
-        if number:
-            keys.setdefault(ccn, set()).add((number, str(zip_code)[:5]))
+# Address normalization for site comparisons (S8 and the name-test guard).
+STREET_SUFFIXES = {
+    "DRIVE": "DR", "AVENUE": "AVE", "AV": "AVE", "STREET": "ST", "BOULEVARD": "BLVD", "ROAD": "RD",
+    "HIGHWAY": "HWY", "EXPRESSWAY": "EXPY", "PLAZA": "PLZ", "CIRCLE": "CIR", "LANE": "LN",
+    "PARKWAY": "PKWY", "COURT": "CT", "PLACE": "PL", "TERRACE": "TER", "WAY": "WAY", "BL": "BLVD",
+}
+ORDINALS = {"FIRST": "1ST", "SECOND": "2ND", "THIRD": "3RD", "FOURTH": "4TH", "FIFTH": "5TH", "SIXTH": "6TH",
+            "SEVENTH": "7TH", "EIGHTH": "8TH", "NINTH": "9TH", "TENTH": "10TH", "ELEVENTH": "11TH",
+            "TWELFTH": "12TH"}
+ROUTE_PREFIXES = {"US", "STATE", "SR", "CA"}  # "US HIGHWAY 18" = "HIGHWAY 18"
+SUFFIX_TOKENS = set(STREET_SUFFIXES.values())
+DIRECTION_WORDS = {"N", "S", "E", "W", "NORTH", "SOUTH", "EAST", "WEST"}
+SPELLED_NUMBERS = {"ONE": "1", "TWO": "2", "THREE": "3", "FOUR": "4", "FIVE": "5"}
+UNIT_WORDS = r"\b(?:STE|SUITE|BLDG|BUILDING|APT|UNIT|FL|FLOOR|RM|ROOM|DEPT)\b|#"
+# Two addresses on the same street with house numbers this close are one site (one block),
+# whatever the ZIP: hospital campuses span several numbers (e.g. 505 and 513 Parnassus Ave).
+HOUSE_NUMBER_TOLERANCE = 100
+
+
+def normalize_address(address: str | None) -> tuple[int | None, str]:
+    """(house number, street name) with building, suite and unit text removed.
+
+    Text before the first house number (a building name) is dropped, spelled numbers become
+    digits, the address is cut at a comma or a unit word, and suffixes and directions are
+    removed from the street name, so "757 WESTWOOD BLVD." and "757 WESTWOOD PLZ" agree.
+    """
+    text = str(address or "").upper().replace(".", " ")
+    for word, digit in SPELLED_NUMBERS.items():
+        text = re.sub(rf"\b{word}\b", digit, text)
+    match = re.search(r"\b(\d+)\b(.*)", text)
+    if not match:
+        return None, ""
+    number = int(match.group(1))
+    rest = re.split(UNIT_WORDS + r"|,", match.group(2))[0]
+    words = [STREET_SUFFIXES.get(w, ORDINALS.get(w, w)) for w in re.findall(r"[A-Z0-9]+", rest)]
+    if words and words[0].isdigit() and len(words) > 1:  # "403 1700 4TH STREET": a suite number came first
+        number, words = int(words[0]), words[1:]
+    cut = next((i for i, w in enumerate(words) if w in SUFFIX_TOKENS), len(words))
+    before = [w for w in words[:cut] if w not in ROUTE_PREFIXES]
+    named = [w for w in before if w not in DIRECTION_WORDS]
+    if not named:
+        after = words[cut + 1:cut + 2]
+        # "W AVENUE J", "HIGHWAY 18": the name follows the suffix word; "EAST ST": EAST is the name
+        named = after if after else before
+    return number, " ".join(named)
+
+
+def same_site(a: tuple[int | None, str], b: tuple[int | None, str]) -> bool:
+    """Same street name and house numbers within HOUSE_NUMBER_TOLERANCE."""
+    return (a[0] is not None and b[0] is not None and a[1] != "" and a[1] == b[1]
+            and abs(a[0] - b[0]) <= HOUSE_NUMBER_TOLERANCE)
+
+
+def distinct_sites(addresses: list[tuple[int | None, str]]) -> list[tuple[int | None, str]]:
+    """Addresses collapsed to one representative per site."""
+    out: list[tuple[int | None, str]] = []
+    for address in addresses:
+        if not any(same_site(address, seen) for seen in out):
+            out.append(address)
+    return out
+
+
+def site_keys() -> dict[str, list[tuple[int | None, str]]]:
+    """Normalized addresses of every state-listed site, by CCN."""
+    sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["ccn", "address"]).dropna()
+    keys: dict[str, list[tuple[int | None, str]]] = {}
+    for ccn, address in sites.itertuples(index=False):
+        keys.setdefault(ccn, []).append(normalize_address(address))
     return keys
 
 
-def at_own_site(ccn: str, address: str | None, zip5: str | None, keys: dict[str, set[tuple[str, str]]]) -> bool | None:
-    """Is the NPI registered at one of its CCN's state-listed sites? None if the CCN has no site."""
-    import validate_npis as vn
+def at_own_site(ccn: str, address: str | None, zip5: str | None, keys: dict) -> bool | None:
+    """Is the NPI registered at one of its CCN's state-listed sites? None if the CCN has no site.
+
+    zip5 is kept in the signature for callers but not compared: ZIP variants of one address
+    (91325 / 91328) are common.
+    """
     if ccn not in keys:
         return None
-    return (vn.street_number(address or ""), str(zip5 or "")[:5]) in keys[ccn]
+    npi_site = normalize_address(address)
+    return any(same_site(npi_site, site) for site in keys[ccn])
 
 
 def full_name_similarity(left: set[str], right: set[str]) -> float:
@@ -146,27 +209,32 @@ def npi_exclusions() -> pd.DataFrame:
 def multi_site_npis() -> pd.DataFrame:
     """Kept (ccn, npi) links whose NPI is registered to several sites, for sensitivity check S8.
 
-    Flagged if (1) the state files tie the NPI to sites at more than one address, or (2) its
-    NPPES address is not any state-listed site of its CCN (registered at another site).
+    Flagged if (1) the state files tie the NPI to more than one distinct site, or (2) its
+    NPPES address is not any state-listed site of its CCN. Addresses are normalized first.
     """
-    import validate_npis as vn
     links = pd.read_parquet(NPI_FILE)
     links = links[links["keep_flag"]]
     pairs = pd.read_parquet(hb.EXPORTS / "state_ccn_npi_pairs.parquet", columns=["npi", "state_facility_id"]).dropna()
-    sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["state_facility_id", "address", "zip_code"])
-    sites["key"] = [(vn.street_number(a or ""), str(z)[:5]) for a, z in zip(sites["address"], sites["zip_code"])]
-    addresses = pairs.merge(sites, on="state_facility_id").groupby("npi")["key"].nunique()
+    sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["state_facility_id", "address", "city"])
+    tied = pairs.merge(sites, on="state_facility_id").drop_duplicates(["npi", "address"])
+    state_sites = {npi: distinct_sites([normalize_address(a) for a in g["address"]]) for npi, g in tied.groupby("npi")}
+    state_text = {npi: sorted(set(f"{a}, {c}" for a, c in zip(g["address"], g["city"]))) for npi, g in tied.groupby("npi")}
     keys = site_keys()
+    ccn_sites = sites.merge(pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["state_facility_id", "ccn"]),
+                            on="state_facility_id").drop_duplicates(["ccn", "address"])
+    ccn_text = {c: sorted(set(f"{a}, {t}" for a, t in zip(g["address"], g["city"]))) for c, g in ccn_sites.groupby("ccn")}
     rows = []
     for link in links.itertuples(index=False):
-        reasons = []
-        if addresses.get(link.npi, 0) > 1:
-            reasons.append(f"state files tie it to {addresses[link.npi]} site addresses")
+        reasons, where = [], []
+        if len(state_sites.get(link.npi, [])) > 1:
+            reasons.append(f"state files tie it to {len(state_sites[link.npi])} sites")
+            where += state_text[link.npi]
         if at_own_site(link.ccn, link.address, link.zip5, keys) is False:
-            reasons.append(f"registered at {link.address}, {link.city}, not a state-listed site of the CCN")
+            reasons.append("NPPES address is not a state-listed site of the CCN")
+            where += [f"NPI: {link.address}, {link.city}"] + [f"CCN site: {x}" for x in ccn_text.get(link.ccn, [])]
         if reasons:
-            rows.append({"ccn": link.ccn, "npi": link.npi, "reason": "; ".join(reasons)})
-    return pd.DataFrame(rows, columns=["ccn", "npi", "reason"])
+            rows.append({"ccn": link.ccn, "npi": link.npi, "reason": "; ".join(reasons), "sites": " | ".join(where)})
+    return pd.DataFrame(rows, columns=["ccn", "npi", "reason", "sites"])
 
 
 SERVICE_GROUP = {

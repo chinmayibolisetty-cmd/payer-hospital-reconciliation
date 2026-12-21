@@ -120,9 +120,10 @@ def test_ccn_type_and_name_similarity() -> None:
 
 
 def test_at_own_site() -> None:
-    from reconcile import at_own_site
-    keys = {"050168": {("101", "92835")}}
+    from reconcile import at_own_site, normalize_address
+    keys = {"050168": [normalize_address("101 E VALENCIA MESA DR")], "050116": [normalize_address("18300 ROSCOE BLVD")]}
     assert at_own_site("050168", "101 E VALENCIA MESA DR", "92835", keys) is True
+    assert at_own_site("050116", "18300 ROSCOE BOULEVARD", "91328", keys) is True  # ZIP variant, suffix spelled out
     assert at_own_site("050168", "2767 E IMPERIAL HWY", "92821", keys) is False
     assert at_own_site("050999", "1 MAIN ST", "90000", keys) is None
 
@@ -139,3 +140,21 @@ def test_miller_childrens_npi_is_dropped_for_long_beach_memorial() -> None:
     flagged = set(zip(multi_site_npis().ccn, multi_site_npis().npi))
     assert ("050135", "1023010113") in flagged  # Hollywood / Van Nuys / Culver City
     assert ("050025", "1497021265") in flagged and ("050168", "1891904942") in flagged
+
+
+@pytest.mark.parametrize("a, b, same", [
+    ("UCI MEDICAL CENTER, 100 THE CITY DRIVE, SOUTH", "101 THE CITY DR S", True),  # building prefix, suffix, number
+    ("757 WESTWOOD BLVD. GONDA OBSERVATION UNIT", "757 WESTWOOD PLZ", True),     # building text after suffix
+    ("ONE HOAG DRIVE", "ONE HOAG DR", True),                                      # spelled number
+    ("513 PARNASSUS AVE STE S-320", "505 PARNASSUS AVE", True),                  # suite; same block
+    ("1600 W AVENUE J", "1600 W AVENUE J", True),                                # name after the suffix word
+    ("18300 HIGHWAY 18", "18300 US HIGHWAY 18", True),                           # route prefix
+    ("2540 EAST ST", "2540 EAST STREET", True),                                  # direction word as the name
+    ("15248 11TH ST", "15248 ELEVENTH ST", True),                                # ordinal
+    ("4929 VAN NUYS BL", "4929 VAN NUYS BLVD", True),
+    ("403 1700 4TH STREET", "1975 4TH STREET", False),                           # suite first; 275 apart
+    ("2767 E IMPERIAL HWY", "101 E VALENCIA MESA DR", False),                    # another site
+])
+def test_address_normalization(a: str, b: str, same: bool) -> None:
+    from reconcile import normalize_address, same_site
+    assert same_site(normalize_address(a), normalize_address(b)) is same

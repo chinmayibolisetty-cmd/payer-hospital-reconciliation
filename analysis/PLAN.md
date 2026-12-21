@@ -53,6 +53,7 @@ The design is descriptive. No direction is hypothesized, and neither side is ass
   - **(b) Other name:** one of its NPPES other names fits another hospital with its own CCN. That means symmetric token-sort similarity of at least 0.85, better than the fit to its own CCN, and the NPI is not registered at a state-listed site of its own CCN.
     - *Why the guard:* without it, six NPIs registered at their own hospitals matched other hospitals that share only a saint, brand or place word (e.g. St. Mary Apple Valley vs. St. Mary Long Beach; Mission Viejo vs. Mission Community).
     - *Why token-sort, not token-set:* token-set similarity scores a name that is a subset of another as a perfect match, so "Los Angeles County Olive View" would have matched "Los Angeles Community".
+  - **Known limit:** a separately licensed hospital at the same address as the CCN (e.g. a children's hospital inside the main building) can pass the name test, because the guard treats an NPI at the CCN's own site as the CCN's. The type test (a) and sensitivity check S8 are the safeguards.
   - **Effect:** (a) removes 40 of the 660 kept links, (b) none. In 1344, 3 NPIs lose 42 institutional rows: 1477596583 (Miller Children's) for 050485, and the rehabilitation NPIs 1942404165 (St. Jude) and 1003956913 (Mission). No pair cell is lost.
 
 ### Insurer key (hospital side)
@@ -168,7 +169,7 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 | S5 | Exclude pairs whose hospital match rests only on Trilliant-only NPIs (441 of the 660 kept NPIs are Trilliant-only) | NPIs confirmed by the hospital's own file or the state files are stronger evidence |
 | S6 | Exclude Kaiser hospitals and stale hospital files (`is_stale_file`) | Kaiser mainly serves its own plan; stale files are a timing cause |
 | S7 | Exclude hospital rows with unknown billing class | An unknown billing class could hide professional fees |
-| S8 | Exclude insurer rows from NPIs registered to several campuses or sites: the state files tie the NPI to sites at more than one address, or its NPPES address is not a state-listed site of its CCN (92 of 660 kept links; e.g. 1023010113 Hollywood/Van Nuys/Culver City, UC San Diego's La Jolla NPIs, St. Jude's Brea NPI, UCI's Lakewood NPI) | A rate from a multi-site NPI may belong to another campus |
+| S8 | Exclude insurer rows from NPIs registered to several campuses or sites: the state files tie the NPI to sites at more than one address, or its NPPES address is not a state-listed site of its CCN. Addresses are normalized first: building and suite text dropped, street suffixes, spelled numbers and ordinals standardized, ZIP not compared, and the same street within 100 house numbers counted as one site. 80 of 660 kept links are flagged (analysis/s8_multi_site_npis.csv); 7 of them supply rows to primary pairs: 1497021265 (050025, La Jolla), 1912982216 (050069), 1023010113 (050135), 1891904942 (050168, Brea), 1518951300 (050224, Irvine), 1689772592 (050454), 1992752315 (050567, Laguna Beach) | A rate from a multi-site NPI may belong to another campus |
 | R1 | 1341 HMO vs. hospital HMO rows, reported separately | Replication on a second product, largely the same contracts |
 
 Agreement shares and their intervals are rerun for every check, S1–S8 and R1 (S7 and S8 are agreement shares only). The predictors model is rerun only for S1 and S2 (S3 has too few pairs for 8 parameters).
@@ -199,7 +200,7 @@ Pairs routed here directly:
     - primary 254 / 59 / 616 / 37 (unchanged);
     - S2 523; S3 135; R1 225;
     - S7 223 / 48 / 647 / 29;
-    - S8 230 / 83 / 530 / 33.
+    - S8 242 pairs from 34 hospitals, after address normalization (230 / 33 before).
   - Dry-run gate after round 2: PASS. Synthetic recovered exactly; chance baseline (closest pair) mean 0.137, 95% range 0.098–0.177; median pair 0.113 (0.075–0.150).
 - **Matching tests (guide Step 3):**
   - each provider group maps to at most one CCN, or is flagged as system-wide;

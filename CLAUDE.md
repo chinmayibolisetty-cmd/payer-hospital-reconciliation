@@ -12,7 +12,7 @@ Folders marked (planned) do not exist yet.
 - `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
-- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me) and `handcheck_round1.csv` (round 1 with my results)
+- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` (NPIs excluded in S8)
 - `ingest/bsc_plan_mapping_proposed.csv` hospital-side Blue Shield payer/plan names with row counts and proposed product type, written by `ingest/hospital_bsc.py`
 - `tests/` pytest
 - `docs/guide.md` the build guide (Markdown export); reference for the plan
