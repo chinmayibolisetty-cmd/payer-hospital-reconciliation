@@ -347,9 +347,7 @@ def shuffle_insurer(insurer: pd.DataFrame, seed: int = SEED) -> pd.DataFrame:
 def shuffled_dry_run(synthetic_known: float) -> tuple[bool, float, bool]:
     """Shuffled dry run on the real file structure. Returns pass, the shuffled exact + close share,
     and whether coverage counts were unchanged. Real (unshuffled) agreement is never computed."""
-    insurer, rate_type_only = insurer_rows("1344")
-    hospital = hospital_rows("1344 primary")[["ccn", "code", "rate"]]
-    insurer = insurer[["ccn", "code", "rate"]]
+    hospital, insurer, rate_type_only = dry_run_inputs()
     shuffled = shuffle_insurer(insurer)
     before = {"both": len(set(zip(insurer.ccn, insurer.code)) & set(zip(hospital.ccn, hospital.code)))}
     after = {"both": len(set(zip(shuffled.ccn, shuffled.code)) & set(zip(hospital.ccn, hospital.code)))}
@@ -358,6 +356,38 @@ def shuffled_dry_run(synthetic_known: float) -> tuple[bool, float, bool]:
     agree = float(shares["exact"] + shares["close"])
     ok = agree <= synthetic_known / 2 and agree < 0.15
     return bool(ok and before == after), agree, before == after
+
+
+BASELINE_SEEDS = range(1, 201)  # PLAN.md section 7: chance baseline from shuffles with seeds 1-200
+
+
+def agree_share(cells: pd.DataFrame) -> float:
+    """Exact + close share among scored cells."""
+    shares = agreement_shares(cells)
+    return float(shares["exact"] + shares["close"])
+
+
+def chance_baseline(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: set[tuple[str, str]],
+                    pair_rule=closest_pair, seeds: range = BASELINE_SEEDS) -> pd.Series:
+    """Exact + close share in each shuffle (insurer rate sets permuted across hospitals within code).
+
+    The mean is the chance baseline; the 2.5th-97.5th percentiles are its 95% range.
+    """
+    return pd.Series({seed: agree_share(score_cells(hospital, shuffle_insurer(insurer, seed), rate_type_only, pair_rule))
+                      for seed in seeds}, name="exact_close")
+
+
+def describe_baseline(values: pd.Series) -> str:
+    """Mean and 95% range of a baseline distribution."""
+    return (f"mean {values.mean():.3f}, 95% range {values.quantile(0.025):.3f}-{values.quantile(0.975):.3f} "
+            f"(min {values.min():.3f}, max {values.max():.3f}, {len(values)} shuffles)")
+
+
+def dry_run_inputs() -> tuple[pd.DataFrame, pd.DataFrame, set[tuple[str, str]]]:
+    """Primary hospital and insurer rows (ccn, code, rate) for the shuffled runs."""
+    insurer, rate_type_only = insurer_rows("1344")
+    hospital = hospital_rows("1344 primary")[["ccn", "code", "rate"]]
+    return hospital, insurer[["ccn", "code", "rate"]], rate_type_only
 
 
 def dry_run() -> None:
@@ -369,6 +399,16 @@ def dry_run() -> None:
     ok2, agree, coverage_same = shuffled_dry_run(known)
     print(f"\nshuffled dry run: {'PASS' if ok2 else 'FAIL'}  (exact + close share {agree:.3f}; "
           f"needs <= {known / 2:.3f} and < 0.150; coverage unchanged: {coverage_same})")
+
+    # Chance baseline (shuffled data only; real agreement is not computed here).
+    syn_h, syn_i, syn_rt, _, _ = synthetic_data()
+    syn_base = chance_baseline(syn_h, syn_i, syn_rt, seeds=range(1, 21))
+    check = syn_base.mean() < known / 2
+    print(f"\nbaseline code check on synthetic data (20 shuffles): {'PASS' if check else 'FAIL'} "
+          f"(baseline mean {syn_base.mean():.3f} vs built-in exact + close {known:.3f})")
+    hospital, insurer, rate_type_only = dry_run_inputs()
+    for label, rule in [("primary, closest pair", closest_pair), ("S1, median pair", median_pair)]:
+        print(f"chance baseline, {label}: {describe_baseline(chance_baseline(hospital, insurer, rate_type_only, rule))}")
 
 
 if __name__ == "__main__":

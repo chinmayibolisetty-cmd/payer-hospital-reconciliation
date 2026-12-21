@@ -110,6 +110,17 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 ## 7. Analyses (guide Step 4)
 
 1. **Shares by category**, overall and by service group and hospital system, with 95% bootstrap confidence intervals. Coverage (both sides, one side only) is reported before agreement, as in the Mississippi study.
+**Chance baseline (added before the tag):**
+- **Shuffles:** insurer rate sets are permuted across hospitals within each code, in 200 shuffles with seeds 1–200 (`BASELINE_SEEDS` in analysis/reconcile.py).
+- **Baseline:** the mean exact + close share over the shuffles, with its 95% range (2.5th to 97.5th percentiles).
+- **Reporting:** real agreement (exact + close) is reported next to the baseline, and as agreement above chance = real share minus baseline mean.
+- **S1:** the median-pair check is compared with its own baseline, computed the same way with the median pair rule.
+- *Why:* the closest-pair rule finds some agreement even between different hospitals, for example where fee-schedule rates look alike across hospitals. Without a baseline, part of the agreement would be chance.
+- **Pre-tag values on shuffled data only** (2026-12-21):
+  - closest pair: mean 0.134, 95% range 0.094–0.176;
+  - median pair: mean 0.108, 95% range 0.071–0.142.
+- The single-shuffle pass rule in section 10 is unchanged.
+
 2. **Direction:** the median log ratio log(H / I) among pairs present on both sides, with a 95% bootstrap interval. The share of pairs with H > I is reported too.
 3. **Bootstrap:**
    - 2,000 replicates. Each replicate resamples **hospital systems** with replacement, and an independent hospital is its own system. All pairs of a drawn system come along. The interval is the 2.5th to 97.5th percentiles.

@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "analysis"))
 from reconcile import (  # noqa: E402
     agreement_shares, classify, closest_pair, median_pair, score_cells, shuffle_insurer,
-    stratified_draw, synthetic_dry_run,
+    chance_baseline, stratified_draw, synthetic_dry_run,
 )
 
 
@@ -72,3 +72,13 @@ def test_stratified_draw_is_fixed_and_spreads_systems() -> None:
 def test_synthetic_dry_run_recovers_the_mix() -> None:
     ok, expected, recovered = synthetic_dry_run()
     assert ok and (expected - recovered).abs().max() <= 0.01
+
+
+def test_chance_baseline_is_fixed_by_seed_and_low_on_unrelated_rates() -> None:
+    hospital = pd.DataFrame({"ccn": [f"H{n}" for n in range(30)], "code": ["470"] * 30,
+                             "rate": [1000.0 * 1.5 ** n for n in range(30)]})
+    insurer = hospital.copy()  # perfect agreement before shuffling
+    a = chance_baseline(hospital, insurer, set(), seeds=range(1, 11))
+    b = chance_baseline(hospital, insurer, set(), seeds=range(1, 11))
+    assert a.equals(b) and list(a.index) == list(range(1, 11))
+    assert a.mean() < 0.3  # rates 1.5x apart only agree where a hospital keeps its own rates
