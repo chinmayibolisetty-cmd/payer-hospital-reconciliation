@@ -7,11 +7,12 @@ Compare the negotiated rates that insurers publish with the rates that hospitals
 Folders marked (planned) do not exist yet.
 - `ingest/` Python scripts that bring sources into `data/` and log row counts
 - `data/from_hospital_project/` Parquet exports from the hospital project, written by `ingest/export_from_hospital_project.py`
+- `data/cache/nppes/` cached NPPES API responses, one JSON file per NPI; `data/interim/` intermediate files such as `npi_validated.parquet`
 - `data/raw/`, `data/processed/` (planned) insurer files (date in file name) and derived data
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
 - `analysis/` (planned) `PLAN.md` (pre-registration), then statistics and results
-- `tests/` (planned) pytest
+- `tests/` pytest
 - `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose
 
 ## Rules

@@ -29,6 +29,8 @@ python3 -m venv ~/venvs/<name>
 source ~/venvs/<name>/bin/activate
 pip install -r requirements.txt
 python ingest/export_from_hospital_project.py
+python ingest/validate_npis.py
+pytest
 ```
 
-The export step needs a built copy of the hospital project at `~/Projects/hospital-price-transparency`.
+The export step needs a built copy of the hospital project at `~/Projects/hospital-price-transparency`. The NPI step looks up each hospital identifier in the CMS registry, which takes about 15 minutes the first time; later runs use saved responses.
