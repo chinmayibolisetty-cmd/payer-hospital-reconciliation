@@ -189,6 +189,40 @@ Also write a **two-page audit brief** for a non-technical reader (a hospital rev
 
 **On your resume,** this project and the hospital one are both healthcare. As you planned, your next project should come from a different industry, such as finance (the financial-statement red-flag model) or the public sector (government contract overruns), so your projects cover several fields.
 
+## Making it useful to Californians
+
+The goal is a public resource people can actually use: a clear answer to “can I trust the prices hospitals and insurers post?”, with the evidence open for anyone to check.
+
+**Who it serves, and what each gets**
+
+| Audience | What they need | What you give them |
+| --- | --- | --- |
+| Patients and families | Whether a posted price can be relied on before a scan or surgery | A plain-language lookup: pick your hospital and insurer, see whether the two disclosures agree for common services, and what to ask for instead (a written good-faith estimate) |
+| Employers and union health funds | Whether the rates they pay match what’s disclosed | Per-hospital, per-insurer agreement tables and the open data to audit their own plans |
+| Regulators and policymakers | Whether disclosure rules produce usable data | Statewide agreement rates, the causes of mismatches, and compliance problems found (broken links, missing fields, version issues) |
+| Journalists and researchers | A reproducible, documented dataset | Open code, data dictionary, pre-registered plan, and every decision in the log |
+| Hospitals and insurers | Where their disclosures don’t line up | A neutral, cause-labeled list they can use to fix their files |
+
+**Deliverables**
+
+1. **Public findings page** (on GitHub Pages, like your first dashboard): the headline in plain language at about an 8th-grade reading level, then the evidence.
+2. **Hospital and insurer lookup**: every hospital with its agreement by insurer and service, and the most likely cause for each mismatch.
+3. **Open data download**: the matched pairs as CSV with a data dictionary and a clear license, so others can reuse them.
+4. **Two-page brief** for policymakers and employers, and a short “how to use posted prices” guide for patients.
+5. **Spanish version** of the patient guide and the lookup’s labels. Have a fluent speaker review any translation before publishing.
+
+**Safeguards (people will act on this)**
+
+- Say on every page that negotiated rates are not what a patient pays, and point to the insurer’s cost estimator and the patient’s right to a good-faith estimate.
+- Never call a mismatch an error or wrongdoing. Show the cause next to it, and include “unknown” honestly.
+- Before going public, email each named hospital system and insurer a short summary of their results, give them two weeks to point out mistakes, and note any response. Provide a corrections address on the site.
+- Show uncertainty everywhere: confidence intervals, the chance baseline, sample sizes, and “not enough data” instead of a guess.
+- Ask a health-policy faculty member or practitioner to review the findings and limitations page before release.
+
+**Keeping it current**
+
+Prices change, and old data misleads. Date every number, re-run at least twice a year with the same tagged plan, and run the 2027 follow-up after the new federal file rules take effect. Show “last updated” at the top of every page, and retire pages you stop maintaining.
+
 ## Risks, costs and sources
 
 | Risk | Fallback |

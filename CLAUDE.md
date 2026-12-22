@@ -7,13 +7,15 @@ Compare the negotiated rates that insurers publish with the rates that hospitals
 Folders marked (planned) do not exist yet.
 - `ingest/` Python scripts that bring sources into `data/` and log row counts
 - `data/from_hospital_project/` Parquet exports from the hospital project, written by `ingest/export_from_hospital_project.py`
-- `data/cache/nppes/` cached NPPES API responses, one JSON file per NPI; `data/cache/tic_*.parquet` cached HEAD results and network names for insurer files; `data/interim/` intermediate files such as `npi_validated.parquet`, `tic_inventory.parquet` and `tic/` (rows extracted from insurer files by `ingest/tic_extract.py`, or by `ingest/colab_extract_tic.ipynb` in Colab)
-- `data/raw/`, `data/processed/` (planned) insurer files (date in file name) and derived data
+- `data/cache/nppes/` cached NPPES API responses, one JSON file per NPI; `data/cache/tic_*.parquet` cached HEAD results and network names for insurer files; `data/interim/` intermediate files such as `npi_validated.parquet`, `tic_inventory.parquet`, `tic_inventory_insurers/` (inventories of other insurers' TOCs, by `ingest/inventory_insurers.py`) and `tic/` (rows extracted from insurer files by `ingest/tic_extract.py`, or by `ingest/colab_extract_tic.ipynb` in Colab)
+- `data/raw/` downloaded reference files with the date in the name (e.g. `cms_hospital_enrollments_2026-11-12.csv`); `data/processed/` (planned) derived data
 - `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
-- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` (NPIs excluded in S8)
+- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` (NPIs excluded in S8), `crosschecks.py` (Cross-check A, NPI enrollment; Cross-check B, TIN vs. EIN)
 - `ingest/bsc_plan_mapping_proposed.csv` hospital-side Blue Shield payer/plan names with row counts and proposed product type, written by `ingest/hospital_bsc.py`
+- `ingest/hospital_insurer_ranking.csv` hospital-side counts by insurer parent and segment, written by `ingest/hospital_insurers.py`
+- `ingest/npi_enrollment_review.csv` kept NPIs enrolled with CMS under a different CCN (Cross-check A); decisions are made in its `my_decision` column
 - `tests/` pytest
 - `docs/guide.md` the build guide (Markdown export); reference for the plan
 - `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose

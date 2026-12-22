@@ -1,0 +1,50 @@
+"""Tests for the insurer parent and segment rules in ingest/hospital_insurers.py."""
+
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ingest"))
+from hospital_insurers import parent_of, ranking, segment_of  # noqa: E402
+
+
+@pytest.mark.parametrize("text,parent", [
+    ("blue shield of california ppo", "Blue Shield of California"),
+    ("blue cross of california", "Anthem Blue Cross (Elevance)"),
+    ("bcbs - anthem", "Anthem Blue Cross (Elevance)"),
+    ("blue cross - ca (anthem)", "Anthem Blue Cross (Elevance)"),
+    ("blue cross - vt", "Blue Cross Blue Shield (out of state)"),
+    ("blue cross blue shield", "Blue Cross Blue Shield (out of state)"),
+    ("united united commercial|hmo", "UnitedHealthcare"),
+    ("santa monica unite here health benefit trust fund", "other / unnamed"),
+    ("healthnet", "Health Net (Centene)"),
+    ("kaiser foundation health plan", "Kaiser Foundation Health Plan"),
+    ("multiplan", "rental network (not an insurer)"),
+    ("heritage provider network", "medical group / IPA (not an insurer)"),
+    ("cigna open access plus", "Cigna"),
+])
+def test_parent_of(text: str, parent: str) -> None:
+    assert parent_of(text) == parent
+
+
+@pytest.mark.parametrize("text,lob,segment", [
+    ("aetna ppo", "Commercial", "commercial"),
+    ("aetna medicare ppo", "Commercial", "Medicare"),
+    ("anthem mcal", "Commercial", "Medi-Cal"),
+    ("blue shield epn", "Commercial", "exchange/individual"),
+    ("tricare west", "Military/VA", "other"),
+    ("cigna", None, "unclassified"),
+])
+def test_segment_of(text: str, lob: str | None, segment: str) -> None:
+    assert segment_of(text, lob) == segment
+
+
+def test_ranking_orders_by_commercial_cells() -> None:
+    frame = pd.DataFrame({"ccn": ["1", "2", "1", "1"], "code": ["a", "a", "b", "a"],
+                          "parent": ["X", "Y", "Y", "X"], "segment": ["commercial", "commercial", "commercial", "Medicare"]})
+    table = ranking(frame)
+    assert list(table["parent"].astype(str))[:2] == ["Y", "Y"] or list(table["parent"].astype(str))[0] == "Y"
+    y = table[(table["parent"] == "Y") & (table["segment"] == "commercial")].iloc[0]
+    assert (y["hospitals"], y["cells"], y["rows"]) == (2, 2, 2)

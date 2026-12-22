@@ -1,0 +1,73 @@
+parent,segment,hospitals,cells,rows
+other / unnamed,commercial,128,1029,4772
+other / unnamed,Medicare,132,1022,8807
+other / unnamed,Medi-Cal,116,901,8848
+other / unnamed,unclassified,61,482,4010
+other / unnamed,exchange/individual,52,460,824
+other / unnamed,other,53,390,1998
+UnitedHealthcare,commercial,125,1023,5440
+UnitedHealthcare,Medicare,112,700,1381
+UnitedHealthcare,Medi-Cal,16,105,165
+UnitedHealthcare,unclassified,9,49,97
+UnitedHealthcare,exchange/individual,1,12,12
+Anthem Blue Cross (Elevance),commercial,127,906,4568
+Anthem Blue Cross (Elevance),Medicare,102,674,1133
+Anthem Blue Cross (Elevance),Medi-Cal,65,478,987
+Anthem Blue Cross (Elevance),exchange/individual,48,378,1711
+Anthem Blue Cross (Elevance),other,10,56,122
+Anthem Blue Cross (Elevance),unclassified,4,19,38
+Aetna (CVS Health),commercial,124,852,3185
+Aetna (CVS Health),Medicare,87,726,1139
+Aetna (CVS Health),other,10,108,141
+Aetna (CVS Health),exchange/individual,7,61,94
+Aetna (CVS Health),Medi-Cal,3,26,32
+Aetna (CVS Health),unclassified,2,7,57
+Blue Shield of California,commercial,119,763,3473
+Blue Shield of California,Medicare,108,761,1389
+Blue Shield of California,exchange/individual,100,627,1991
+Blue Shield of California,Medi-Cal,33,238,540
+Blue Shield of California,other,29,187,219
+Blue Shield of California,unclassified,2,4,10
+Health Net (Centene),Medicare,106,738,1591
+Health Net (Centene),commercial,115,733,1912
+Health Net (Centene),Medi-Cal,70,529,1898
+Health Net (Centene),exchange/individual,49,409,789
+Health Net (Centene),other,22,175,264
+Health Net (Centene),unclassified,9,42,124
+Cigna,commercial,108,606,2475
+Cigna,Medicare,15,68,103
+Cigna,other,2,12,22
+Kaiser Foundation Health Plan,Medicare,128,880,1375
+Kaiser Foundation Health Plan,Medi-Cal,85,652,1658
+Kaiser Foundation Health Plan,commercial,80,553,1045
+medical group / IPA (not an insurer),Medicare,75,476,1316
+medical group / IPA (not an insurer),Medi-Cal,63,459,2187
+medical group / IPA (not an insurer),commercial,61,401,899
+medical group / IPA (not an insurer),exchange/individual,15,114,180
+medical group / IPA (not an insurer),unclassified,17,98,407
+rental network (not an insurer),commercial,54,337,1235
+rental network (not an insurer),other,21,130,314
+rental network (not an insurer),Medicare,10,100,201
+rental network (not an insurer),unclassified,5,36,47
+rental network (not an insurer),Medi-Cal,3,19,26
+Humana,Medicare,85,587,954
+Humana,commercial,17,147,196
+Humana,other,1,3,6
+SCAN,Medicare,51,265,444
+SCAN,commercial,11,63,106
+SCAN,unclassified,2,10,29
+Molina,Medicare,73,519,729
+Molina,Medi-Cal,51,378,779
+Molina,exchange/individual,34,290,424
+Molina,commercial,9,62,125
+Alignment,Medicare,40,284,410
+Alignment,commercial,11,58,138
+Alignment,Medi-Cal,1,9,12
+Blue Cross Blue Shield (out of state),commercial,10,38,578
+Blue Cross Blue Shield (out of state),Medicare,9,34,86
+Blue Cross Blue Shield (out of state),other,1,3,6
+Sharp Health Plan,Medicare,6,18,69
+Sharp Health Plan,commercial,1,7,20
+Oscar,exchange/individual,8,74,74
+Oscar,Medicare,1,2,2
+Western Health Advantage,Medicare,8,44,44

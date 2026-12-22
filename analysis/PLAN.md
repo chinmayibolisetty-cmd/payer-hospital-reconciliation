@@ -2,7 +2,9 @@
 
 Status: **draft for approval**. Reference: docs/guide.md, Step 4 (Step 3 for matching, Step 5 for causes).
 
-No insurer-vs-hospital rate comparison has been computed. Seen so far are counts only: rows, hospitals, codes, billing classes, negotiated types and settings on each side; which hospital x code cells exist on each side (section 12); hospital file dates; and the share of identical rate-set hashes between files 1344 and 1341. All earlier open items were decided on 2026-12-21 (section 13). Once the plan is approved it is committed and tagged `preregistration-v1`, and only then is any rate compared.
+No insurer-vs-hospital rate comparison has been computed. Seen so far are counts only: rows, hospitals, codes, billing classes, negotiated types and settings on each side; which hospital x code cells exist on each side (section 12); hospital file dates; the share of identical rate-set hashes between files 1344 and 1341; identifier cross-checks (NPI enrollment, TIN vs. EIN; section 4); hospital-side row counts by insurer; and the insurers' file inventories (sizes and network names, no rate file read). All earlier open items were decided on 2026-12-21 (section 13). Once the plan is approved it is committed and tagged `preregistration-v1`, and only then is any rate compared.
+
+**The plan applies to every insurer** (amendment before the tag, 2026-12-21). Blue Shield of California is the first insurer and the worked example throughout; section 4A states how each rule carries over to Anthem Blue Cross, UnitedHealthcare, Aetna, Cigna and Health Net.
 
 ## 1. Questions (guide, research questions 1 and 3)
 
@@ -10,7 +12,9 @@ No insurer-vs-hospital rate comparison has been computed. Seen so far are counts
 - **Q2 (direction):** is the insurer's rate usually higher or lower than the hospital's?
 - **Q3:** do agreement rates differ by service group (procedures, imaging, labs, inpatient), hospital ownership, system membership, file age or the number of rates listed?
 
-Comparing insurers (guide Q3) waits for Aetna, which was deferred (decision log). Classifying the causes of mismatches (guide Q2) is Step 5. This plan fixes the cause list (section 9) but not the classifier.
+- **Q4 (insurers, guide Q3):** does agreement differ between insurers? Each insurer that passes the inclusion gate (section 4A) is reported on its own; a pooled secondary model adds insurer as a predictor (section 7).
+
+Classifying the causes of mismatches (guide Q2) is Step 5. This plan fixes the cause list (section 9) but not the classifier.
 
 The design is descriptive. No direction is hypothesized, and neither side is assumed to be right. A mismatch is a difference between two public disclosures, not evidence that either party is wrong or acting in bad faith (section 11).
 
@@ -21,6 +25,8 @@ The design is descriptive. No direction is hypothesized, and neither side is ass
 | Insurer, primary | Blue Shield of California network **1344 PPO SG DMHC** (small-group full PPO network) | TOC 2026-12-01; extract SHA-256 `cb0dad70…` (data/MANIFEST.md) |
 | Insurer, replication (R1) | Blue Shield network **1341 SG Access+ HMO CAP** | TOC 2026-12-01; extract SHA-256 `6b593dcf…` |
 | Hospital | `stg_prices` from the hospital project | commit b3c58e4, export SHA-256 `65ad7112…` |
+| Insurers, added before the tag | Anthem Blue Cross, UnitedHealthcare, Aetna, Cigna, Health Net: one representative file per insurer x product, chosen by the rule in section 4A | TOCs of 2026-12 (data/MANIFEST.md); inventory in section 12 |
+| Identifier cross-checks | CMS Hospital Enrollments (release 2026-11-01, file dated 2026-11-12); EINs in the hospitals' file names | data/MANIFEST.md |
 
 **R1 is a replication, not a second sample.** 1341 is compared only with hospital rows mapped to HMO, and it is reported separately; it is never pooled with 1344. In 87.7% of the hospital x code x billing class x negotiated type cells present in both files, the rate sets are identical (82.8% for institutional cells). So R1 mostly re-tests the same contracts, and the report says so.
 
@@ -55,10 +61,21 @@ The design is descriptive. No direction is hypothesized, and neither side is ass
     - *Why token-sort, not token-set:* token-set similarity scores a name that is a subset of another as a perfect match, so "Los Angeles County Olive View" would have matched "Los Angeles Community".
   - **Known limit:** a separately licensed hospital at the same address as the CCN (e.g. a children's hospital inside the main building) can pass the name test, because the guard treats an NPI at the CCN's own site as the CCN's. The type test (a) and sensitivity check S8 are the safeguards.
   - **Effect:** (a) removes 40 of the 660 kept links, (b) none. In 1344, 3 NPIs lose 42 institutional rows: 1477596583 (Miller Children's) for 050485, and the rehabilitation NPIs 1942404165 (St. Jude) and 1003956913 (Mission). No pair cell is lost.
+- **Cross-check A, NPI enrollment (amendment before the tag; analysis/crosschecks.py):** each kept NPI is looked up in the CMS Hospital Enrollments file (data.cms.gov, provider characteristics, hospital enrollments; release 2026-11-01, file dated 2026-11-12, 9,120 enrollments, 551 in California).
+  - **Confirmed:** the NPI is enrolled under the same CCN. An enrollment of a hospital unit (for example a rehabilitation unit, CCN 05T…) counts for its parent hospital when its `CAH OR HOSPITAL CCN` is the kept CCN.
+  - **Enrolled under a different CCN:** sent to manual review in ingest/npi_enrollment_review.csv (decisions are made there, as in npi_decisions.csv). A review decision may drop the link; it never adds one.
+  - **Not in the file:** the file lists one NPI per enrollment (the `MULTIPLE NPI FLAG` is Y on 1,034 enrollments), so a missing NPI is not evidence of a wrong link.
+  - **Pre-tag result (counts only):** of 660 kept links, 191 confirmed, 5 enrolled under a different CCN, 464 not in the file. Of the NPIs supplying primary pairs, 36 are confirmed and 7 not in the file. Three of the five review rows (1942404165, 1477596583, 1003956913) are already dropped by the type rule; their other CCNs are rehabilitation-unit or children's-hospital CCNs.
+  - Used for S9 (section 8).
+- **Cross-check B, TIN vs. EIN (amendment before the tag):** for each pair, the insurer provider group's TIN is compared with the hospital's EIN, read from the hospital file name (CMS's naming convention starts the name with the EIN). A 9-digit prefix equal to the hospital's state license number is not an EIN and is ignored.
+  - **Match / mismatch / no EIN** per pair. Reported, not used to drop pairs: a hospital is often paid under its system's TIN while its file carries its own EIN, a benign cause.
+  - **Pre-tag result (counts only), primary pairs:** 199 match (26 hospitals), 15 mismatch (4 hospitals), 40 no EIN (7 hospitals). Two of the mismatching hospitals (050414 Mercy Folsom, 050516 Mercy San Juan) are paid under one Dignity Health TIN, consistent with a system TIN. EIN-shaped prefixes appear in 242 of 342 price-list file names; 15 equal the license number and are excluded.
+  - Both cross-checks are rerun for every insurer.
 
 ### Insurer key (hospital side)
 - **Join:** `stg_prices` joins `int_facility_ccn` on `price_list_id` (distinct `ccn, price_list_id` where `is_usable`), never on `facility_id`.
 - **Payer:** rows naming Blue Shield of California. Other Blue plans are excluded: Anthem Blue Cross, and "Blue Cross Blue Shield" or BlueCard out-of-state plans. Rules in ingest/hospital_bsc.py, tested.
+- **Other insurers:** rows are assigned to a parent company by ordered name rules (ingest/hospital_insurers.py, tested; section 4A). A bare "Blue Cross" is Anthem Blue Cross of California; a state suffix, "BCBS" or BlueCard marks an out-of-state Blue plan, which is excluded.
 
 ### Product key (decided 2026-12-21)
 The mapping of 396 payer/plan names is in ingest/bsc_plan_mapping_proposed.csv.
@@ -92,6 +109,40 @@ These labels never match:
 - The insurer date is the TOC date, 2026-12-01. The hospital date is the file's `mrf_effective_date`.
 - **Primary window:** the hospital file's `mrf_effective_date` is within 12 months of 2026-12-01 (keeps 98% of primary hospital cells).
 - S4 tightens and loosens it.
+
+## 4A. Every insurer under the same rules (amendment before the tag, 2026-12-21)
+
+**Same rules everywhere.** For every insurer, the matching rules (section 4), agreement categories (section 5), pair rule (section 6), tolerance curve, chance baseline and bootstrap (section 7), sensitivity checks S1–S9 and the replication logic (section 8), and both cross-checks are the ones written for Blue Shield. Only the name rules that find the insurer's rows and the choice of its file differ, and both are fixed below.
+
+**Insurers considered** (hospital-side ranking, section 12): the five with the most hospital x code cells in commercial rows after Blue Shield, namely UnitedHealthcare, Anthem Blue Cross (Elevance), Aetna (CVS Health), Health Net (Centene) and Cigna.
+- **Excluded: Kaiser Foundation Health Plan** (decided 2026-12-21). It is an integrated system: 288 of its 553 commercial hospital-side cells are at its own 32 hospitals, where payment is an internal budget rather than a negotiated contract. The other 265 cells, at 48 outside hospitals, are real contracts but are left out with the rest, so the Kaiser plan is never half in. Kaiser hospitals stay in the sample for other insurers and are reported separately (S6).
+- **Also not pursued, with the reason:**
+  - rental networks (MultiPlan, First Health, HealthSmart, Prime Health Services and others): they lease one contract to many payers, so a rate is not one insurer's, and their rates appear in the files of the plans that rent them;
+  - medical groups and IPAs (Heritage, Hill Physicians, Monarch and others): they are paid by capitation downstream of a health plan and publish no Transparency in Coverage file;
+  - out-of-state Blue plans (BlueCard): claims are priced by the California host plan, whose file already holds those rates;
+  - Humana, SCAN and Alignment: their few commercial-labelled rows (147, 63 and 58 cells) most likely belong to Medicare Advantage, where these plans operate; Humana no longer sells employer group medical plans;
+  - Molina (62 commercial cells), Sharp Health Plan (7) and Oscar and Western Health Advantage (none): too few commercial cells to pass the gate.
+
+**Inclusion gate, per insurer, decided on counts only before any of its rates is compared:**
+1. its representative PPO file (or HMO file, see below) has institutional dollar rates for at least 30 of the 200 hospitals on at least 5 of the 12 codes; and
+2. its primary match has at least 50 pairs present on both sides.
+
+An insurer that fails is reported with its coverage counts and "not enough data", never with agreement shares. *Why 30 and 50:* with fewer pairs, the bootstrap interval of a share near 0.5 is wider than about ±0.14, too wide to compare insurers; 30 hospitals gives the system bootstrap enough clusters. Blue Shield passed the stricter first gate (50 hospitals; 76 had 5 or more codes) and has 254 primary pairs.
+
+**Reporting:** every insurer is reported separately, with its own chance baseline. A **pooled secondary model** adds insurer as a sixth predictor (Blue Shield as reference) to the model in section 7. Only insurers that pass the gate enter it, and the bootstrap still resamples hospital systems, so all of a system's pairs with every insurer move together. Per-insurer results stay primary; the pooled model is secondary.
+
+**One representative file per insurer x product, chosen by this rule:**
+1. **Candidates:** in-network files for California commercial group plans of the insurer's own network, with a product word in the file name, network name or TOC plan names. Out: capitation, dental, vision, behavioral health, Medicare, Medi-Cal, individual-market and other states' files (ingest/inventory_insurers.py, `scope`).
+2. **Primary product: PPO.** The representative is the PPO candidate whose extract has institutional dollar rates for the most of the 200 hospitals (a count, no rate read); ties go to the larger compressed file. To limit cost, at most the three largest PPO candidates by compressed size are extracted to apply this rule. An insurer that publishes only national PPO networks (Cigna) uses the national PPO file under the same rule.
+3. **Replication product: HMO,** chosen by the same rule, compared only with hospital HMO rows, reported separately and never pooled, as R1 is for Blue Shield. An insurer with no PPO candidate uses its HMO file as primary.
+4. **Combined files:** an insurer that publishes one file for all its California commercial products (Health Net) has no product split on the insurer side. Its primary match uses all its commercial products, labelled "combined file"; S3 does not apply.
+5. **Duplicates:** candidate files are first flagged when their network label matches and their sizes agree within one part per million (section 12). A flagged pair is confirmed as duplicate only if the hashes of their extracted rate sets are identical, as was done for 1344 and 1341; a duplicate is dropped, and the share of identical rate sets between an insurer's PPO and HMO files is reported with its replication.
+
+**Product mapping, generalized from Blue Shield:**
+- **Out for every insurer:** Medicare and Medicare Advantage ("MCR" as a prefix, "65 plus", D-SNP, MAPD), Medi-Cal (including Blue Shield Promise and "MCAL"), individual market (Covered California, exchange or the stem "exchang", IFP, QHP, Ambetter, Blue Shield's EPN), TRICARE and VA, workers' compensation, and behavioral health carve-outs.
+- **Products:** PPO, EPO, POS, HMO by the same product words as ingest/hospital_bsc.py.
+- **Same-network products:** an EPO or POS row joins the PPO primary match only where the insurer documents that the product uses the PPO file's network (as Blue Shield's EPO uses its Full PPO Network). The document's URL and date go in the decision log before that insurer's comparison. Without such a document, EPO and POS rows enter S2 only.
+- **S2 broader** adds rows naming several products or none; **S3 strict** is PPO only.
 
 ## 5. Agreement categories (guide Step 4)
 
@@ -131,7 +182,14 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
   - closest pair: mean 0.137, 95% range 0.098–0.177;
   - median pair: mean 0.113, 95% range 0.075–0.150.
   - Before the fixes they were 0.134 (0.094–0.176) and 0.108 (0.071–0.142).
-- The single-shuffle pass rule in section 10 is unchanged.
+- The dry-run gate in section 10 uses this baseline.
+
+**Tolerance curve (secondary; amendment before the tag):**
+- For pairs present on both sides, the share whose chosen pair has abs(H − I) / I within 0.5%, 1%, 2%, 5%, 10% and 25% of the insurer rate (`TOLERANCES` in analysis/reconcile.py). The pair is the one chosen by the pair rule.
+- Each point is reported with its own 200-shuffle chance baseline (same seeds) and a system-bootstrap 95% interval (2,000 replicates).
+- The four categories of section 5 stay primary; the curve shows where agreement sits between them, so no single band decides the story.
+- *Why:* the 0.5% and 10% cut-offs are conventions from earlier studies; a curve lets readers see agreement at the tolerance they care about.
+- **Pre-tag baseline on shuffled data only** (closest pair, 200 shuffles), mean (95% range): 0.5% 0.010 (0.000–0.024); 1% 0.018 (0.004–0.035); 2% 0.035 (0.016–0.063); 5% 0.076 (0.047–0.106); 10% 0.137 (0.098–0.177); 25% 0.308 (0.256–0.366). The code check on synthetic data passes (curve rises with the tolerance and lies inside its bootstrap interval).
 
 2. **Direction:** the median log ratio log(H / I) among pairs present on both sides, with a 95% bootstrap interval. The share of pairs with H > I is reported too.
 3. **Bootstrap:**
@@ -170,9 +228,12 @@ For a pair with hospital rate H and insurer rate I, **ratio r = H / I**, as in t
 | S6 | Exclude Kaiser hospitals and stale hospital files (`is_stale_file`) | Kaiser mainly serves its own plan; stale files are a timing cause |
 | S7 | Exclude hospital rows with unknown billing class | An unknown billing class could hide professional fees |
 | S8 | Exclude insurer rows from NPIs registered to several campuses or sites: the state files tie the NPI to sites at more than one address, or its NPPES address is not a state-listed site of its CCN. Addresses are normalized first: building and suite text dropped, street suffixes, spelled numbers and ordinals standardized, ZIP not compared, and the same street within 100 house numbers counted as one site. 80 of 660 kept links are flagged (analysis/s8_multi_site_npis.csv); 7 of them supply rows to primary pairs: 1497021265 (050025, La Jolla), 1912982216 (050069), 1023010113 (050135), 1891904942 (050168, Brea), 1518951300 (050224, Irvine), 1689772592 (050454), 1992752315 (050567, Laguna Beach) | A rate from a multi-site NPI may belong to another campus |
+| S9 | Keep only pairs whose insurer NPIs are all confirmed by Cross-check A for that CCN (section 4). Pre-tag count: 209 of 254 primary pairs | Tests the NPI-to-CCN links against an independent CMS source |
 | R1 | 1341 HMO vs. hospital HMO rows, reported separately | Replication on a second product, largely the same contracts |
 
-Agreement shares and their intervals are rerun for every check, S1–S8 and R1 (S7 and S8 are agreement shares only). The predictors model is rerun only for S1 and S2 (S3 has too few pairs for 8 parameters).
+For other insurers, R1 is the HMO replication of section 4A.
+
+Agreement shares and their intervals are rerun for every check, S1–S9 and R1 (S7, S8 and S9 are agreement shares only). The predictors model is rerun only for S1 and S2 (S3 has too few pairs for 8 parameters).
 
 ## 9. Mismatch causes for Step 5 (guide Step 5; to be final before any labeling)
 
@@ -259,6 +320,37 @@ Pairs routed here directly:
 - No Kaiser hospital has a cell on both sides in any match.
 - **Hospital file dates in the primary match** (344 hospital cells): 30% within 6 months of 2026-12-01, 98% within 12 months, all within 24 months. No stale files.
 
+**Hospital side by insurer (counts only, 2026-12-21; ingest/hospital_insurers.py, ingest/hospital_insurer_ranking.csv).** The 200 hospitals, 12 codes, comparable-dollar rows, professional billing class left out, commercial segment:
+
+| Insurer parent | Hospitals | Hospital x code cells | Rows |
+|---|---:|---:|---:|
+| UnitedHealthcare | 125 | 1,023 | 5,440 |
+| Anthem Blue Cross (Elevance) | 127 | 906 | 4,568 |
+| Aetna (CVS Health) | 124 | 852 | 3,185 |
+| Blue Shield of California | 119 | 763 | 3,473 |
+| Health Net (Centene) | 115 | 733 | 1,912 |
+| Cigna | 108 | 606 | 2,475 |
+| Kaiser Foundation Health Plan (excluded) | 80 | 553 | 1,045 |
+| Medical groups / IPAs (not insurers) | 61 | 401 | 899 |
+| Rental networks (not insurers) | 54 | 337 | 1,235 |
+| Humana / SCAN / Molina / Alignment | 17 / 11 / 9 / 11 | 147 / 63 / 62 / 58 | 196 / 106 / 125 / 138 |
+| Out-of-state Blue plans | 10 | 38 | 578 |
+| Other or unnamed | 128 | 1,029 | 4,772 |
+
+The "other or unnamed" group is many small names (hospital employee plans, self-funded employer platforms, regional plans), none with more than 13 hospitals. Medicare, Medi-Cal and exchange rows are counted separately in the CSV and never matched.
+
+**Insurer file inventory (no rate file read; 2026-12 TOCs; ingest/inventory_insurers.py, ingest/inventory_tic.py).** Candidate in-network files that could cover California commercial products:
+
+| Insurer | TOCs read | Candidate files | Total, GB compressed | Largest file | Network names (examples) |
+|---|---|---:|---:|---|---|
+| Anthem Blue Cross (Elevance) | 1 national (2026-12-01, 11.65 GB) | in progress | | | TOC streaming on 2026-12-21; California networks are the files named CA_<code> |
+| UnitedHealthcare | 4 California entities (2026-12-01) | 41 | 324.1 | Benefits Plan of California PP1-00, 15.57 GB | Plan-design networks of UnitedHealthcare Benefits Plan of California (PPO-00, EPO-00, POS-00, EP1-50, PS1-63; Choice Plus, Select Plus, Options PPO, Core); HMO networks of UnitedHealthcare of California (Signature Value, Signature Value Alliance and Harmony, Full HMO; about 10 MB each). 8 networks appear twice, under "Benefits Plan of California" and "Benefits Plan of CA", at sizes within 1 ppm: flagged as possible duplicates |
+| Aetna (CVS Health) | 2 California fully insured (2026-12-05) | 1,969 | 1,575.3 | AHF OA MC, 1.40 GB | AHF OA MC (1,452 per-plan files of 0.98–1.40 GB, likely one network repeated), AHF PPO (106), AHF HMO (2), Aetna Open Access Managed Choice (404 small files), Open Access Health Network Only. One dental network in the older inventory is left out |
+| Cigna | 1 national, AccessMRF mirror (2026-12-01) | 14 | 16.4 | LocalPlus SAR, 1.78 GB | Southern CA HMO, Southern CA Select and Value networks (California); National OAP, National PPO (and SAR variants), LocalPlus, PathWell (national, may include California) |
+| Health Net (Centene) | 1 (2026-12-03) | 1 | 0.2 | healthnet-ca, 0.20 GB (plain JSON) | One combined file for all California group plans, PPO and HMO together (1,309 plan entries) |
+
+Sizes are from HEAD requests; network names are read from the first 64 KB of a file, or from the file name where the file does not carry one (UnitedHealthcare, Health Net).
+
 ## 13. Decisions on the formerly open items (all accepted as written, 2026-12-21)
 
 | # | Item | Decision | Why |
@@ -278,3 +370,27 @@ Pairs routed here directly:
 | 13 | Hand check of 50 pairs before the tag | Keys only (hospital, NPI, TIN, code, product label, dates, billing class, negotiated type), rates hidden. Rate-level gold labels come after the tag, in Step 5 | Checks matching quality without seeing agreement |
 | 14 | Bootstrap details | 2,000 replicates, percentile intervals, systems from `system_cluster_id` | Same as the hospital project |
 | + | S7 (added) | Exclude hospital rows with unknown billing class; agreement shares only | Tests decision 2 |
+| + | Tolerance curve, Cross-checks A and B, S9 (added before the tag) | As in sections 4, 7 and 8 | Show agreement at every tolerance, and test the identifier links against independent sources |
+| + | Every insurer (added before the tag) | Section 4A: same rules, gate per insurer, separate reports, pooled secondary model, file-choice and product rules | Q4 compares insurers without changing any rule written for Blue Shield |
+
+## 14. Public use and safeguards (added before the tag, 2026-12-21; follows docs/guide.md, "Making it useful to Californians")
+
+**These commitments change no analysis rule.** They govern how results are published, not how they are computed; every rule in sections 1–13 stands as written.
+
+**Audiences:** patients and families; employers and union health funds; regulators and policymakers; journalists and researchers; hospitals and insurers.
+
+**Deliverables:**
+1. A public findings page (GitHub Pages) in plain language at about an 8th-grade reading level, then the evidence.
+2. A hospital and insurer lookup: agreement by insurer and service for each hospital, with the most likely cause of each mismatch.
+3. Open data: the matched pairs as CSV, with a data dictionary and a clear license.
+4. A two-page brief for policymakers and employers, and a short patient guide on using posted prices.
+5. A Spanish version of the patient guide and the lookup's labels, reviewed by a fluent speaker before publishing.
+
+**Safeguards:**
+- Every page says that a negotiated rate is not what a patient pays, and points to the insurer's cost estimator and the patient's right to a good-faith estimate.
+- A mismatch is never called an error or wrongdoing. Its cause is shown next to it, including "unknown".
+- Before publishing, each named hospital system and insurer gets a short summary of its results by email and two weeks to point out mistakes; any response is noted. The site gives a corrections address.
+- Uncertainty is shown everywhere: confidence intervals, the chance baseline, sample sizes, and "not enough data" instead of a guess.
+- A health-policy faculty member or practitioner reviews the findings and limitations before release.
+
+**Update cadence:** every number carries its data date, and every page shows "last updated". The analysis is re-run at least twice a year under the tagged plan (a changed plan needs a new tag first), including the 2027 follow-up after the new federal file rules take effect. Pages that are no longer maintained are retired.

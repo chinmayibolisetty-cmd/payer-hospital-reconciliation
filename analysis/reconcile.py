@@ -283,13 +283,16 @@ def score_cells(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: s
     rows = []
     for cell in sorted(set(h.index) | set(i.index) | (rate_type_only & set(h.index))):
         hs, ins = h.get(cell), i.get(cell)
+        gap = None
         if hs is not None and ins is not None:
-            category = classify(*pair_rule(hs, ins))
+            h_rate, i_rate = pair_rule(hs, ins)
+            category = classify(h_rate, i_rate)
+            gap = abs(h_rate - i_rate) / i_rate
         elif hs is not None and cell in rate_type_only:
             category = "rate-type mismatch"
         else:
             category = "hospital only" if hs is not None else "insurer only"
-        rows.append({"ccn": cell[0], "code": cell[1], "category": category,
+        rows.append({"ccn": cell[0], "code": cell[1], "category": category, "rel_gap": gap,
                      "n_hospital": len(hs or []), "n_insurer": len(ins or [])})
     return pd.DataFrame(rows)
 
@@ -298,6 +301,28 @@ def agreement_shares(cells: pd.DataFrame) -> pd.Series:
     """Shares of the four scored categories among cells on both sides."""
     scored = cells[cells["category"].isin(SCORED)]
     return scored["category"].value_counts(normalize=True).reindex(SCORED, fill_value=0.0)
+
+
+# Tolerance curve (secondary, amendment before the tag): share of scored pairs whose chosen
+# pair is within each tolerance of the insurer rate, abs(H - I) / I <= t.
+TOLERANCES = (0.005, 0.01, 0.02, 0.05, 0.10, 0.25)
+
+
+def tolerance_curve(cells: pd.DataFrame, tolerances: tuple[float, ...] = TOLERANCES) -> pd.Series:
+    """Share of scored cells within each tolerance."""
+    scored = cells[cells["category"].isin(SCORED)]
+    return pd.Series({t: float((scored["rel_gap"] <= t).mean()) if len(scored) else 0.0 for t in tolerances})
+
+
+def bootstrap_curve(cells: pd.DataFrame, systems: dict[str, str], reps: int = 2000, seed: int = SEED) -> pd.DataFrame:
+    """95% percentile intervals of the tolerance curve, resampling hospital systems."""
+    scored = cells[cells["category"].isin(SCORED)].assign(system=lambda d: d["ccn"].map(systems).fillna(d["ccn"]))
+    groups = {k: g for k, g in scored.groupby("system")}
+    keys = list(groups)
+    rng = np.random.default_rng(seed)
+    draws = pd.DataFrame([tolerance_curve(pd.concat([groups[k] for k in rng.choice(keys, size=len(keys))]))
+                          for _ in range(reps)])
+    return pd.DataFrame({"low": draws.quantile(0.025), "high": draws.quantile(0.975)})
 
 
 def bootstrap_shares(cells: pd.DataFrame, systems: dict[str, str], reps: int = 2000,
@@ -374,7 +399,7 @@ def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True
     frame = con.sql("""
         select ccn, code, payer_name, payer_name_raw, plan_name, line_of_business, billing_class,
                setting, methodology, mrf_effective_date, is_comparable_dollar, is_stale_file,
-               negotiated_dollar as rate
+               negotiated_dollar as rate, price_list_id
         from hosp
     """).df()
     text = [hb.label_text(*r) for r in frame[["payer_name", "payer_name_raw", "plan_name"]].itertuples(index=False)]
@@ -397,6 +422,14 @@ def hospital_table() -> pd.DataFrame:
     """Sample hospitals with system cluster and name."""
     return pd.read_parquet(hb.EXPORTS / "analysis_hospitals.parquet",
                            columns=["ccn", "hospital_name", "system_cluster_id", "is_kaiser"])
+
+
+def s9_cells(insurer: pd.DataFrame, hospital: pd.DataFrame, enrollment: pd.DataFrame) -> set[tuple[str, str]]:
+    """S9: pairs whose insurer NPIs are all enrolled under the pair's CCN (Cross-check A 'confirmed')."""
+    confirmed = set(zip(*[enrollment.loc[enrollment["status"] == "confirmed", c] for c in ("ccn", "npi")]))
+    cells = set(zip(insurer["ccn"], insurer["code"])) & set(zip(hospital["ccn"], hospital["code"]))
+    npis = insurer.groupby(["ccn", "code"])["npi"].apply(set)
+    return {cell for cell in cells if all((cell[0], n) in confirmed for n in npis[cell])}
 
 
 MATCH_NETWORK = {"1344 primary": "1344", "1344 S2 broader": "1344", "1344 S3 strict PPO": "1344", "1341 R1 HMO": "1341"}
@@ -611,8 +644,17 @@ def chance_baseline(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_onl
 
     The mean is the chance baseline; the 2.5th-97.5th percentiles are its 95% range.
     """
-    return pd.Series({seed: agree_share(score_cells(hospital, shuffle_insurer(insurer, seed), rate_type_only, pair_rule))
-                      for seed in seeds}, name="exact_close")
+    return shuffle_stats(hospital, insurer, rate_type_only, pair_rule, seeds)["exact_close"]
+
+
+def shuffle_stats(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: set[tuple[str, str]],
+                  pair_rule=closest_pair, seeds: range = BASELINE_SEEDS) -> pd.DataFrame:
+    """Per shuffle: exact + close share and the tolerance curve (the chance baselines)."""
+    rows = {}
+    for seed in seeds:
+        cells = score_cells(hospital, shuffle_insurer(insurer, seed), rate_type_only, pair_rule)
+        rows[seed] = {"exact_close": agree_share(cells), **tolerance_curve(cells).to_dict()}
+    return pd.DataFrame.from_dict(rows, orient="index")
 
 
 def describe_baseline(values: pd.Series) -> str:
@@ -655,10 +697,22 @@ def dry_run() -> None:
     print(f"\nbaseline code check on synthetic data (20 shuffles): {'PASS' if syn_base.mean() < known / 2 else 'FAIL'} "
           f"(baseline mean {syn_base.mean():.3f} vs built-in exact + close {known:.3f})")
 
-    baselines = {label: chance_baseline(hospital, insurer, rate_type_only, rule)
-                 for label, rule in [("primary, closest pair", closest_pair), ("S1, median pair", median_pair)]}
+    stats = shuffle_stats(hospital, insurer, rate_type_only, closest_pair)
+    baselines = {"primary, closest pair": stats["exact_close"],
+                 "S1, median pair": chance_baseline(hospital, insurer, rate_type_only, median_pair)}
     for label, values in baselines.items():
         print(f"chance baseline, {label}: {describe_baseline(values)}")
+    curve = pd.DataFrame({"baseline mean": stats[list(TOLERANCES)].mean(),
+                          "2.5%": stats[list(TOLERANCES)].quantile(0.025),
+                          "97.5%": stats[list(TOLERANCES)].quantile(0.975)})
+    curve.index = [f"within {t:.1%}" for t in TOLERANCES]
+    print("tolerance curve, chance baseline (closest pair, 200 shuffles):\n" + curve.round(3).to_string())
+    syn_h, syn_i, syn_rt, _, syn_systems = synthetic_data()
+    syn_cells = score_cells(syn_h, syn_i, syn_rt)
+    syn_ci = bootstrap_curve(syn_cells, syn_systems, reps=200)
+    syn_curve = tolerance_curve(syn_cells)
+    curve_ok = bool(((syn_ci["low"] <= syn_curve) & (syn_curve <= syn_ci["high"])).all() and syn_curve.is_monotonic_increasing)
+    print(f"tolerance-curve code check on synthetic data (monotone, inside its bootstrap CI): {'PASS' if curve_ok else 'FAIL'}")
     gate = dry_run_gate(ok, baselines["primary, closest pair"])
     print(f"\nDRY-RUN GATE (synthetic within tolerance and closest-pair baseline mean < {BASELINE_GATE}): "
           f"{'PASS' if gate else 'FAIL'}")
