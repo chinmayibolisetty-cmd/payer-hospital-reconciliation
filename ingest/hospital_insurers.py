@@ -25,14 +25,15 @@ RANKING_FILE = ROOT / "ingest" / "hospital_insurer_ranking.csv"
 # Out-of-state Blue plans reached through BlueCard: "blue cross - vt", "bcbs", "blue cross blue shield".
 # They are not Anthem Blue Cross of California and publish no California network file of their own.
 OUT_OF_STATE_BLUE = re.compile(r"blue ?cross ?(blue ?shield|- ?[a-z]{2}\b(?! \(anthem\)))|\bbcbs\b(?! ?- ?anthem)"
-                               r"|blue ?card|highmark|federal employee")
+                               r"|blue ?card|highmark|federal employee|out[- ]?of[- ]?state")
 # Ordered rules: first match wins. Kaiser before everything (its own plan names mention
 # other carriers rarely); Blue Shield before Anthem because both can say "blue".
 PARENTS: list[tuple[str, re.Pattern[str]]] = [
     ("Kaiser Foundation Health Plan", re.compile(r"kaiser|\bkfhp\b")),
     ("Blue Shield of California", BLUE_SHIELD),
     ("Blue Cross Blue Shield (out of state)", OUT_OF_STATE_BLUE),
-    # In California a bare "Blue Cross" is Anthem Blue Cross (Elevance Health).
+    # In California a bare "Blue Cross" is Anthem Blue Cross (Elevance Health); my decision 2026-12-21.
+    # Rows naming out-of-state plans or BlueCard are caught by the rule above first.
     ("Anthem Blue Cross (Elevance)", re.compile(r"anthem|blue ?cross|elevance|\bwellpoint\b")),
     ("UnitedHealthcare", re.compile(r"united ?health|\bunited\b(?! ?here)|\buhc\b|optum|pacificare|\bumr\b|golden rule|surest"
                                     r"|all savers|secure ?horizons|harvard pilgrim")),
@@ -68,6 +69,14 @@ def parent_of(text: str) -> str:
     return "other / unnamed"
 
 
+ANTHEM_NAMED = re.compile(r"anthem|elevance|\bwellpoint\b")
+
+
+def anthem_by_bare_blue_cross(text: str) -> bool:
+    """True if a row is Anthem only through the bare-"Blue Cross" rule (no Anthem name in it)."""
+    return parent_of(text) == "Anthem Blue Cross (Elevance)" and not ANTHEM_NAMED.search(text)
+
+
 def segment_of(text: str, line_of_business: str | None) -> str:
     """Market segment: commercial, Medicare, Medi-Cal, exchange/individual or other.
 
@@ -99,6 +108,7 @@ def rows(con) -> pd.DataFrame:
     frame["parent"] = [parent_of(t) for t in text]
     frame["segment"] = [segment_of(t, lob) for t, lob in zip(text, frame["line_of_business"])]
     frame["name"] = text
+    frame["bare_blue_cross"] = [anthem_by_bare_blue_cross(t) for t in text]
     return frame
 
 
@@ -123,6 +133,11 @@ def main() -> None:
     print("commercial segment, by hospital x code cells:\n" + commercial.to_string(index=False))
     print("\nall segments:\n" + table.pivot_table(index="parent", columns="segment", values="cells",
                                                   fill_value=0, observed=True).astype(int).to_string())
+    anthem = frame[(frame["parent"] == "Anthem Blue Cross (Elevance)") & (frame["segment"] == "commercial")]
+    bare = anthem[anthem["bare_blue_cross"]]
+    print(f"\nAnthem commercial rows relying on the bare-'Blue Cross' rule: {len(bare)} of {len(anthem)} "
+          f"({len(bare) / len(anthem):.1%}); hospitals {bare['ccn'].nunique()}, cells "
+          f"{(bare['ccn'] + '|' + bare['code']).nunique()}")
     unnamed = frame[(frame["parent"] == "other / unnamed") & (frame["segment"] == "commercial")]
     print("\nlargest unnamed commercial names (hospitals):\n"
           + unnamed.groupby("name")["ccn"].nunique().sort_values(ascending=False).head(15).to_string())

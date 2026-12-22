@@ -48,3 +48,17 @@ def test_ranking_orders_by_commercial_cells() -> None:
     assert list(table["parent"].astype(str))[:2] == ["Y", "Y"] or list(table["parent"].astype(str))[0] == "Y"
     y = table[(table["parent"] == "Y") & (table["segment"] == "commercial")].iloc[0]
     assert (y["hospitals"], y["cells"], y["rows"]) == (2, 2, 2)
+
+
+@pytest.mark.parametrize("text,bare", [
+    ("blue cross mcs - all other plans", True),
+    ("blue cross of ca", True),
+    ("anthem blue cross ppo", False),          # named: not the bare rule
+    ("blue cross out of state", False),        # out-of-state, not Anthem
+    ("blue cross bluecard ppo", False),
+    ("blue shield of california ppo", False),
+])
+def test_anthem_by_bare_blue_cross(text: str, bare: bool) -> None:
+    """S10 flags rows that are Anthem only through a bare "Blue Cross"."""
+    from hospital_insurers import anthem_by_bare_blue_cross
+    assert anthem_by_bare_blue_cross(text) is bare
