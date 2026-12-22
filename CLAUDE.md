@@ -7,7 +7,7 @@ Compare the negotiated rates that insurers publish with the rates that hospitals
 Folders marked (planned) do not exist yet.
 - `ingest/` Python scripts that bring sources into `data/` and log row counts
 - `data/from_hospital_project/` Parquet exports from the hospital project, written by `ingest/export_from_hospital_project.py`
-- `data/cache/nppes/` cached NPPES API responses, one JSON file per NPI; `data/cache/tic_*.parquet` cached HEAD results and network names for insurer files; `data/interim/` intermediate files such as `npi_validated.parquet`, `tic_inventory.parquet`, `tic_inventory_insurers/` (inventories of other insurers' TOCs, by `ingest/inventory_insurers.py`) and `tic/` (rows extracted from insurer files by `ingest/tic_extract.py`, or by `ingest/colab_extract_tic.ipynb` in Colab)
+- `data/cache/nppes/` cached NPPES API responses, one JSON file per NPI; `data/cache/tic_*.parquet` cached HEAD results and network names for insurer files; `data/interim/` intermediate files such as `npi_validated.parquet`, `tic_inventory.parquet`, `tic_inventory_insurers/` (inventories of other insurers' TOCs, by `ingest/inventory_insurers.py`) `tic_screen/` (pass-1 screens of network parts by `ingest/network_extract.py`) and `tic/` (rows extracted from insurer files by `ingest/tic_extract.py`, or by `ingest/colab_extract_tic.ipynb` in Colab)
 - `data/raw/` downloaded reference files with the date in the name (e.g. `cms_hospital_enrollments_2026-11-12.csv`); `data/processed/` (planned) derived data
 - `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used

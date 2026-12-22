@@ -79,6 +79,7 @@ TOC URLs for the rows read 2026-12-21 were found through AccessMRF's source API 
 | data/interim/tic_inventory_insurers/uhc.parquet | 54 | fce7ac3d935eb9776a07a45b93aaf4ecb6d786db229082232664c0b96c43adae | One row per in-network file in the 4 UHC California TOCs; 41 candidates, 324.1 GB. Written by ingest/inventory_insurers.py, with uhc_streamed.parquet (the TOC summary before HEAD requests) |
 | data/interim/tic_inventory_insurers/cigna.parquet | 121 | 1fe2ad78defb98388490bb8fefcb819816ae29009eaa177409d401fef1db14a5 | 14 candidates, 16.4 GB |
 | data/interim/tic_inventory_insurers/anthem.parquet | 11,636 | 2d8e46d5f87e16879542a8a577ebe291d783a253f7ffcc83d7a08946c408dc1b | One row per in-network file in Anthem's national TOC; 157 California candidates, 194.7 GB, all HEAD HTTP 200 (Last-Modified 2026-11-30). With anthem_streamed.parquet (SHA-256 1d81426cef96a15e87db2b61cb1228a27bc6aafa7cafe0cd93f52fb51b782fee) |
+| data/interim/tic_screen/anthem_CA_PPO_SELECT_test.parquet | 2 | d8a381c30497e99e6798d96f53340e5670f469da49a6817ebd398bb5591fc267 | Pass-1 screening test (provider references only, no rates) of the two smallest Anthem CA PPO Select parts, CA_HNCAMEDCAB6 and CA_HNCAMED23EB (2026-12-21): 15 kept NPIs at 10 hospitals each; 10.5 of 21.3 MB read per part. Written by ingest/network_extract.py |
 | data/interim/tic_inventory_insurers/healthnet.parquet | 2 | c91862a3510ce5aa4940995396d8f47e2c62d335e11d61f78aa75b56396b9625 | 1 candidate (California), 0.20 GB |
 
 ### Extracts (ingest/tic_extract.py; streamed, the source file is never saved)
