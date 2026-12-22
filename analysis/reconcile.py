@@ -88,9 +88,14 @@ SUFFIX_TOKENS = set(STREET_SUFFIXES.values())
 DIRECTION_WORDS = {"N", "S", "E", "W", "NORTH", "SOUTH", "EAST", "WEST"}
 SPELLED_NUMBERS = {"ONE": "1", "TWO": "2", "THREE": "3", "FOUR": "4", "FIVE": "5"}
 UNIT_WORDS = r"\b(?:STE|SUITE|BLDG|BUILDING|APT|UNIT|FL|FLOOR|RM|ROOM|DEPT)\b|#"
-# Two addresses on the same street with house numbers this close are one site (one block),
-# whatever the ZIP: hospital campuses span several numbers (e.g. 505 and 513 Parnassus Ave).
-HOUSE_NUMBER_TOLERANCE = 100
+# Two normalized addresses are one site only if house number and street name are identical
+# (my decision, 2026-12-21: S8 and the name-test guard use exact normalized addresses).
+# S8b repeats S8 counting the same street within 100 house numbers as one site, because
+# campuses span several numbers (505 and 513 Parnassus Ave); it shows how much the choice matters.
+HOUSE_NUMBER_TOLERANCE = 0
+S8B_HOUSE_NUMBER_TOLERANCE = 100
+SITE_FILES = {HOUSE_NUMBER_TOLERANCE: ROOT / "analysis" / "s8_multi_site_npis.csv",
+              S8B_HOUSE_NUMBER_TOLERANCE: ROOT / "analysis" / "s8b_multi_site_npis.csv"}
 
 
 def normalize_address(address: str | None) -> tuple[int | None, str]:
@@ -121,17 +126,19 @@ def normalize_address(address: str | None) -> tuple[int | None, str]:
     return number, " ".join(named)
 
 
-def same_site(a: tuple[int | None, str], b: tuple[int | None, str]) -> bool:
-    """Same street name and house numbers within HOUSE_NUMBER_TOLERANCE."""
+def same_site(a: tuple[int | None, str], b: tuple[int | None, str],
+              tolerance: int = HOUSE_NUMBER_TOLERANCE) -> bool:
+    """Same street name and house numbers at most `tolerance` apart (0: identical)."""
     return (a[0] is not None and b[0] is not None and a[1] != "" and a[1] == b[1]
-            and abs(a[0] - b[0]) <= HOUSE_NUMBER_TOLERANCE)
+            and abs(a[0] - b[0]) <= tolerance)
 
 
-def distinct_sites(addresses: list[tuple[int | None, str]]) -> list[tuple[int | None, str]]:
+def distinct_sites(addresses: list[tuple[int | None, str]],
+                   tolerance: int = HOUSE_NUMBER_TOLERANCE) -> list[tuple[int | None, str]]:
     """Addresses collapsed to one representative per site."""
     out: list[tuple[int | None, str]] = []
     for address in addresses:
-        if not any(same_site(address, seen) for seen in out):
+        if not any(same_site(address, seen, tolerance) for seen in out):
             out.append(address)
     return out
 
@@ -145,7 +152,8 @@ def site_keys() -> dict[str, list[tuple[int | None, str]]]:
     return keys
 
 
-def at_own_site(ccn: str, address: str | None, zip5: str | None, keys: dict) -> bool | None:
+def at_own_site(ccn: str, address: str | None, zip5: str | None, keys: dict,
+                tolerance: int = HOUSE_NUMBER_TOLERANCE) -> bool | None:
     """Is the NPI registered at one of its CCN's state-listed sites? None if the CCN has no site.
 
     zip5 is kept in the signature for callers but not compared: ZIP variants of one address
@@ -154,7 +162,7 @@ def at_own_site(ccn: str, address: str | None, zip5: str | None, keys: dict) -> 
     if ccn not in keys:
         return None
     npi_site = normalize_address(address)
-    return any(same_site(npi_site, site) for site in keys[ccn])
+    return any(same_site(npi_site, site, tolerance) for site in keys[ccn])
 
 
 def full_name_similarity(left: set[str], right: set[str]) -> float:
@@ -179,6 +187,8 @@ def npi_exclusions() -> pd.DataFrame:
     info = hospitals.set_index("ccn")
     hospital_words = {c: vn.words(n) for c, n in zip(hospitals["ccn"], hospitals["hospital_name"])}
     keys = site_keys()
+    import crosschecks as cc
+    reviewed = {(c, n): r for c, n, r in cc.review_drops().itertuples(index=False)}
     rows = []
     for link in links.itertuples(index=False):
         own = info.loc[link.ccn] if link.ccn in info.index else None
@@ -187,6 +197,10 @@ def npi_exclusions() -> pd.DataFrame:
         if npi_type != own_type:
             rows.append({"ccn": link.ccn, "npi": link.npi, "rule": "type",
                          "reason": f"taxonomy {link.taxonomy_code} ({npi_type}) vs CCN type {own_type}"})
+            continue
+        if (link.ccn, link.npi) in reviewed:  # my decision in ingest/npi_enrollment_review.csv
+            rows.append({"ccn": link.ccn, "npi": link.npi, "rule": "enrollment review",
+                         "reason": reviewed[(link.ccn, link.npi)]})
             continue
         for name in str(link.other_names or "").split("; "):
             name_words = vn.words(name)
@@ -206,8 +220,9 @@ def npi_exclusions() -> pd.DataFrame:
     return pd.DataFrame(rows, columns=["ccn", "npi", "rule", "reason"])
 
 
-def multi_site_npis() -> pd.DataFrame:
-    """Kept (ccn, npi) links whose NPI is registered to several sites, for sensitivity check S8.
+def multi_site_npis(tolerance: int = HOUSE_NUMBER_TOLERANCE) -> pd.DataFrame:
+    """Kept (ccn, npi) links whose NPI is registered to several sites, for S8 (exact addresses)
+    and S8b (tolerance=S8B_HOUSE_NUMBER_TOLERANCE).
 
     Flagged if (1) the state files tie the NPI to more than one distinct site, or (2) its
     NPPES address is not any state-listed site of its CCN. Addresses are normalized first.
@@ -217,7 +232,8 @@ def multi_site_npis() -> pd.DataFrame:
     pairs = pd.read_parquet(hb.EXPORTS / "state_ccn_npi_pairs.parquet", columns=["npi", "state_facility_id"]).dropna()
     sites = pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["state_facility_id", "address", "city"])
     tied = pairs.merge(sites, on="state_facility_id").drop_duplicates(["npi", "address"])
-    state_sites = {npi: distinct_sites([normalize_address(a) for a in g["address"]]) for npi, g in tied.groupby("npi")}
+    state_sites = {npi: distinct_sites([normalize_address(a) for a in g["address"]], tolerance)
+                   for npi, g in tied.groupby("npi")}
     state_text = {npi: sorted(set(f"{a}, {c}" for a, c in zip(g["address"], g["city"]))) for npi, g in tied.groupby("npi")}
     keys = site_keys()
     ccn_sites = sites.merge(pd.read_parquet(hb.EXPORTS / "state_facility_sites.parquet", columns=["state_facility_id", "ccn"]),
@@ -229,12 +245,47 @@ def multi_site_npis() -> pd.DataFrame:
         if len(state_sites.get(link.npi, [])) > 1:
             reasons.append(f"state files tie it to {len(state_sites[link.npi])} sites")
             where += state_text[link.npi]
-        if at_own_site(link.ccn, link.address, link.zip5, keys) is False:
+        if at_own_site(link.ccn, link.address, link.zip5, keys, tolerance) is False:
             reasons.append("NPPES address is not a state-listed site of the CCN")
             where += [f"NPI: {link.address}, {link.city}"] + [f"CCN site: {x}" for x in ccn_text.get(link.ccn, [])]
         if reasons:
             rows.append({"ccn": link.ccn, "npi": link.npi, "reason": "; ".join(reasons), "sites": " | ".join(where)})
     return pd.DataFrame(rows, columns=["ccn", "npi", "reason", "sites"])
+
+
+def write_site_flags() -> dict[int, pd.DataFrame]:
+    """Write the S8 and S8b flag lists (analysis/s8_*.csv, s8b_*.csv) and return them by tolerance."""
+    flags = {}
+    for tolerance, path in SITE_FILES.items():
+        flags[tolerance] = multi_site_npis(tolerance)
+        flags[tolerance].to_csv(path, index=False)
+    return flags
+
+
+def site_flag_report() -> None:
+    """Links and primary pairs flagged by S8 and S8b, and the links that differ (no rates)."""
+    flags = write_site_flags()
+    insurer, _ = insurer_rows("1344")
+    hospital = hospital_rows("1344 primary")
+    pairs = set(zip(insurer["ccn"], insurer["code"])) & set(zip(hospital["ccn"], hospital["code"]))
+    in_pairs = insurer[[cell in pairs for cell in zip(insurer["ccn"], insurer["code"])]]
+    primary_links = set(zip(in_pairs["ccn"], in_pairs["npi"]))
+    npis = in_pairs.groupby(["ccn", "code"])["npi"].apply(set)
+    for tolerance, frame in flags.items():
+        links = set(zip(frame["ccn"], frame["npi"]))
+        # A pair is lost only if every insurer NPI supplying it is flagged.
+        lost = {cell for cell in pairs if all((cell[0], n) in links for n in npis[cell])}
+        left = pairs - lost
+        name = "S8 " if tolerance == HOUSE_NUMBER_TOLERANCE else "S8b"
+        print(f"{name} (tolerance {tolerance}): {len(links)} links flagged, {len(links & primary_links)} supply rows to "
+              f"primary pairs; {len(left)} of {len(pairs)} pairs left ({len({c for c, _ in left})} hospitals)")
+        print("     supplying primary pairs: " + ", ".join(f"{n} ({c})" for c, n in sorted(links & primary_links)))
+    exact, near = (flags[t].set_index(["ccn", "npi"]) for t in SITE_FILES)
+    only = exact.loc[exact.index.difference(near.index)]
+    print(f"\nflagged by S8 but not S8b ({len(only)}):")
+    for (ccn, npi), row in only.iterrows():
+        print(f"  {ccn} {npi} {'(primary pairs)' if (ccn, npi) in primary_links else ''}: {row['reason']} | {row['sites']}")
+    print(f"flagged by S8b but not S8: {len(near.index.difference(exact.index))}")
 
 
 SERVICE_GROUP = {
@@ -347,7 +398,8 @@ def extract_path(network: str) -> Path:
     return next(TIC_DIR.glob(f"2026-12-01_{network}-*.parquet"))
 
 
-def insurer_rows(network: str = "1344", exclude_multi_site: bool = False) -> tuple[pd.DataFrame, set[tuple[str, str]]]:
+def insurer_rows(network: str = "1344", exclude_multi_site: bool = False,
+                 site_tolerance: int = HOUSE_NUMBER_TOLERANCE) -> tuple[pd.DataFrame, set[tuple[str, str]]]:
     """Insurer rows passing the primary rules, and the rate-type-only cells.
 
     Rules: institutional; setting by code type; no 26/TC modifier; not expired.
@@ -364,8 +416,8 @@ def insurer_rows(network: str = "1344", exclude_multi_site: bool = False) -> tup
     not_expired = expires.isna() | (expires >= TOC_DATE) | frame["expiration_date"].eq("9999-12-31")
     other_campus = frame.apply(lambda r: r["npi"] in CAMPUS_RULES.get(r["ccn"], {}).get("drop_npis", set()), axis=1)
     excluded = set(zip(*[npi_exclusions()[c] for c in ("ccn", "npi")]))
-    if exclude_multi_site:  # S8
-        excluded |= set(zip(*[multi_site_npis()[c] for c in ("ccn", "npi")]))
+    if exclude_multi_site:  # S8 (exact addresses) or S8b (site_tolerance=100)
+        excluded |= set(zip(*[multi_site_npis(site_tolerance)[c] for c in ("ccn", "npi")]))
     other_campus |= pd.Series([(c, n) in excluded for c, n in zip(frame["ccn"], frame["npi"])], index=frame.index)
     frame = frame[setting_ok & no_component & not_expired & ~other_campus].rename(
         columns={"billing_code": "code", "negotiated_rate": "rate"})
@@ -438,10 +490,13 @@ MATCH_NETWORK = {"1344 primary": "1344", "1344 S2 broader": "1344", "1344 S3 str
 def coverage_counts() -> pd.DataFrame:
     """Cells on both sides, hospital only, insurer only, under all matching rules (counts only)."""
     rows = []
-    runs = [(m, n, False, True) for m, n in MATCH_NETWORK.items()]
-    runs += [("1344 S7 facility only", "1344", False, False), ("1344 S8 no multi-site NPIs", "1344", True, True)]
-    for match, network, multi_site, unknown in runs:
-        insurer, rate_type_only = insurer_rows(network, exclude_multi_site=multi_site)
+    exact, near = HOUSE_NUMBER_TOLERANCE, S8B_HOUSE_NUMBER_TOLERANCE
+    runs = [(m, n, False, True, exact) for m, n in MATCH_NETWORK.items()]
+    runs += [("1344 S7 facility only", "1344", False, False, exact),
+             ("1344 S8 no multi-site NPIs (exact addresses)", "1344", True, True, exact),
+             ("1344 S8b no multi-site NPIs (within 100 numbers)", "1344", True, True, near)]
+    for match, network, multi_site, unknown, tolerance in runs:
+        insurer, rate_type_only = insurer_rows(network, exclude_multi_site=multi_site, site_tolerance=tolerance)
         hospital = hospital_rows(match if match in MATCH_NETWORK else "1344 primary", keep_unknown_billing=unknown)
         i, h = set(zip(insurer["ccn"], insurer["code"])), set(zip(hospital["ccn"], hospital["code"]))
         rows.append({"match": match, "both": len(i & h), "hospital only": len(h - i), "insurer only": len(i - h),
@@ -719,4 +774,5 @@ def dry_run() -> None:
 
 
 if __name__ == "__main__":
-    {"handcheck": lambda: print(f"wrote {HANDCHECK_FILE} ({len(handcheck())} pairs)"), "dryrun": dry_run}[sys.argv[1]]()
+    {"handcheck": lambda: print(f"wrote {HANDCHECK_FILE} ({len(handcheck())} pairs)"), "dryrun": dry_run,
+     "coverage": lambda: print(coverage_counts().to_string()), "sites": site_flag_report}[sys.argv[1]]()

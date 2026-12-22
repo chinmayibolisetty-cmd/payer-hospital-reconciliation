@@ -137,16 +137,18 @@ def test_miller_childrens_npi_is_dropped_for_long_beach_memorial() -> None:
     excluded = npi_exclusions()
     row = excluded[(excluded.ccn == "050485") & (excluded.npi == "1477596583")]
     assert len(row) == 1 and row.iloc[0]["rule"] == "type"
+    review = excluded[(excluded.ccn == "050599") & (excluded.npi == "1346554631")]
+    assert review["rule"].tolist() == ["enrollment review"]  # my decision: special-program CCN 059808
     flagged = set(zip(multi_site_npis().ccn, multi_site_npis().npi))
     assert ("050135", "1023010113") in flagged  # Hollywood / Van Nuys / Culver City
     assert ("050025", "1497021265") in flagged and ("050168", "1891904942") in flagged
 
 
 @pytest.mark.parametrize("a, b, same", [
-    ("UCI MEDICAL CENTER, 100 THE CITY DRIVE, SOUTH", "101 THE CITY DR S", True),  # building prefix, suffix, number
+    ("UCI MEDICAL CENTER, 100 THE CITY DRIVE, SOUTH", "100 THE CITY DR S", True),  # building prefix, suffix
     ("757 WESTWOOD BLVD. GONDA OBSERVATION UNIT", "757 WESTWOOD PLZ", True),     # building text after suffix
     ("ONE HOAG DRIVE", "ONE HOAG DR", True),                                      # spelled number
-    ("513 PARNASSUS AVE STE S-320", "505 PARNASSUS AVE", True),                  # suite; same block
+    ("513 PARNASSUS AVE STE S-320", "513 PARNASSUS AVE", True),                  # suite
     ("1600 W AVENUE J", "1600 W AVENUE J", True),                                # name after the suffix word
     ("18300 HIGHWAY 18", "18300 US HIGHWAY 18", True),                           # route prefix
     ("2540 EAST ST", "2540 EAST STREET", True),                                  # direction word as the name
@@ -158,3 +160,15 @@ def test_miller_childrens_npi_is_dropped_for_long_beach_memorial() -> None:
 def test_address_normalization(a: str, b: str, same: bool) -> None:
     from reconcile import normalize_address, same_site
     assert same_site(normalize_address(a), normalize_address(b)) is same
+
+
+@pytest.mark.parametrize("a, b, exact, within_100", [
+    ("UCI MEDICAL CENTER, 100 THE CITY DRIVE, SOUTH", "101 THE CITY DR S", False, True),
+    ("513 PARNASSUS AVE STE S-320", "505 PARNASSUS AVE", False, True),
+    ("2315 STOCKTON BLVD", "2521 STOCKTON BLVD", False, False),
+])
+def test_s8_exact_vs_s8b_tolerance(a: str, b: str, exact: bool, within_100: bool) -> None:
+    """S8 compares exact normalized addresses; S8b counts the same street within 100 numbers as one site."""
+    from reconcile import S8B_HOUSE_NUMBER_TOLERANCE, normalize_address, same_site
+    assert same_site(normalize_address(a), normalize_address(b)) is exact
+    assert same_site(normalize_address(a), normalize_address(b), S8B_HOUSE_NUMBER_TOLERANCE) is within_100

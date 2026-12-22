@@ -12,7 +12,7 @@ Folders marked (planned) do not exist yet.
 - `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
-- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` (NPIs excluded in S8), `crosschecks.py` (Cross-check A, NPI enrollment; Cross-check B, TIN vs. EIN)
+- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` and `s8b_multi_site_npis.csv` (NPIs excluded in S8, exact addresses, and S8b, within 100 house numbers), `crosschecks.py` (Cross-check A, NPI enrollment; Cross-check B, TIN vs. EIN)
 - `ingest/bsc_plan_mapping_proposed.csv` hospital-side Blue Shield payer/plan names with row counts and proposed product type, written by `ingest/hospital_bsc.py`
 - `ingest/hospital_insurer_ranking.csv` hospital-side counts by insurer parent and segment, written by `ingest/hospital_insurers.py`
 - `ingest/npi_enrollment_review.csv` kept NPIs enrolled with CMS under a different CCN (Cross-check A); decisions are made in its `my_decision` column

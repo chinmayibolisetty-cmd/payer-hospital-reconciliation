@@ -29,12 +29,38 @@ EIN_PREFIX = re.compile(r"^(\d{2}-?\d{7})(?=[_-])")  # CMS file-name convention:
 
 # ---------------------------------------------------------------- A. enrollments
 
+# Unit CCNs: a letter in position 3 (05S058 psychiatric unit, 05U042 swing beds, 05T017 rehabilitation
+# unit) with the parent's last three digits. My rule (2026-12-21): a unit counts for its parent hospital,
+# except rehabilitation (T) units, children's hospitals (xx33xx) and special programs (xx98xx), which
+# are separately certified services. The CMS "CAH OR HOSPITAL CCN" column is used when filled; it is
+# empty for every California row, so the parent is otherwise read from the unit CCN itself.
+UNIT_LETTERS_FOR_PARENT = {"S", "U"}
+
+
+def counts_for_parent(ccn: str) -> bool:
+    """False for rehabilitation units (T), children's hospitals (33xx) and special programs (98xx)."""
+    ccn = str(ccn).strip()
+    return len(ccn) == 6 and ccn[2] != "T" and ccn[2:4] not in ("33", "98")
+
+
+def parent_ccn(ccn: str, listed_parent: str | None) -> str | None:
+    """The parent hospital CCN a unit enrollment counts for, or None."""
+    ccn = str(ccn).strip()
+    if not counts_for_parent(ccn):
+        return None
+    if isinstance(listed_parent, str) and listed_parent.strip():
+        return listed_parent.strip()
+    if ccn[2] in UNIT_LETTERS_FOR_PARENT:
+        return f"{ccn[:2]}0{ccn[3:]}"
+    return None
+
+
 def enrollment_links(path: Path = ENROLLMENTS) -> pd.DataFrame:
-    """(npi, ccn) pairs from the enrollment file. A unit enrollment also counts for its parent
-    hospital's CCN ("CAH OR HOSPITAL CCN"), since units bill under the hospital."""
+    """(npi, ccn) pairs from the enrollment file, plus the parent CCN of eligible unit enrollments."""
     frame = pd.read_csv(path, dtype=str, usecols=["NPI", "CCN", "CAH OR HOSPITAL CCN", "ORGANIZATION NAME"])
     own = frame[["NPI", "CCN", "ORGANIZATION NAME"]].rename(columns={"CCN": "ccn"})
-    parent = frame[["NPI", "CAH OR HOSPITAL CCN", "ORGANIZATION NAME"]].rename(columns={"CAH OR HOSPITAL CCN": "ccn"})
+    parent = frame.assign(ccn=[parent_ccn(c, p) for c, p in zip(frame["CCN"], frame["CAH OR HOSPITAL CCN"])])
+    parent = parent[["NPI", "ccn", "ORGANIZATION NAME"]]
     links = pd.concat([own, parent]).dropna(subset=["NPI", "ccn"])
     links = links.rename(columns={"NPI": "npi", "ORGANIZATION NAME": "enrolled_name"})
     links["ccn"] = links["ccn"].str.strip()
@@ -64,14 +90,33 @@ def kept_links() -> pd.DataFrame:
 
 
 def write_review(status: pd.DataFrame, kept: pd.DataFrame, path: Path = REVIEW_FILE) -> pd.DataFrame:
-    """'Different CCN' links go to review, with an empty my_decision column (keep / reject)."""
+    """'Different CCN' links go to review. Decisions already in the file (my_decision: keep / drop)
+    are carried over; new rows get an empty decision."""
     names = pd.read_parquet(hb.EXPORTS / "analysis_hospitals.parquet", columns=["ccn", "hospital_name"])
     review = (status[status["status"] == "different CCN"]
               .merge(kept, on=["ccn", "npi"]).merge(names, on="ccn", how="left"))
     review = review[["ccn", "hospital_name", "npi", "org_name", "source", "enrolled_ccns", "enrolled_names"]]
-    review = review.assign(my_decision="", decision_reason="")
+    old = read_review(path)[["ccn", "npi", "my_decision", "decision_reason"]] if path.exists() else None
+    if old is None or old.empty:
+        review = review.assign(my_decision="", decision_reason="")
+    else:
+        review = review.merge(old, on=["ccn", "npi"], how="left").fillna({"my_decision": "", "decision_reason": ""})
     review.to_csv(path, index=False)
     return review
+
+
+def read_review(path: Path = REVIEW_FILE) -> pd.DataFrame:
+    """The review file, all columns as text."""
+    return pd.read_csv(path, dtype=str, keep_default_na=False)
+
+
+def review_drops(path: Path = REVIEW_FILE) -> pd.DataFrame:
+    """(ccn, npi, reason) links I decided to drop in the review file. A decision never adds a link."""
+    if not path.exists():
+        return pd.DataFrame(columns=["ccn", "npi", "reason"])
+    review = read_review(path)
+    drops = review[review["my_decision"].str.strip().str.lower() == "drop"]
+    return drops[["ccn", "npi", "decision_reason"]].rename(columns={"decision_reason": "reason"})
 
 
 # ---------------------------------------------------------------- B. TIN vs EIN
