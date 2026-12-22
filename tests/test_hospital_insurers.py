@@ -62,3 +62,20 @@ def test_anthem_by_bare_blue_cross(text: str, bare: bool) -> None:
     """S10 flags rows that are Anthem only through a bare "Blue Cross"."""
     from hospital_insurers import anthem_by_bare_blue_cross
     assert anthem_by_bare_blue_cross(text) is bare
+
+
+@pytest.mark.parametrize("text,mcs", [
+    ("blue cross mcs - all other plans", True),
+    ("bcbs - anthem commercial|mcs", True),
+    ("blue cross anthem mcs (indx) all commercial plans", True),
+    ("bc mcs", True),
+    ("blue cross non-mcs", False),
+    ("blue cross non mcs - all other plans", False),
+    ("blue cross nonmcs all commercial plans", False),
+    ("anthem non-mcs (ind1, ncx3) all commercial plans", False),
+    ("anthem blue cross ppo", False),
+])
+def test_is_mcs(text: str, mcs: bool) -> None:
+    """MCS lines are 'unclear' (S2 only); non-MCS lines are not."""
+    from hospital_insurers import is_mcs
+    assert is_mcs(text) is mcs

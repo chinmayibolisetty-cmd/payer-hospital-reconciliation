@@ -69,6 +69,20 @@ def parent_of(text: str) -> str:
     return "other / unnamed"
 
 
+# "MCS" in Anthem / Blue Cross labels ("Blue Cross MCS", "Commercial|MCS", "Anthem Mcs (Indx) All Commercial
+# Plans") is defined nowhere in the hospital rows or notes. Public Anthem termination notices list MCS
+# next to ASO, JAA and other self-funded plans, apart from its commercial PPO/EPO/HMO/POS products, and
+# one hospital labels it "MCS Commercial/Covered California". Not clearly commercial, so MCS rows are
+# product "unclear": out of the primary match, in S2 only (my decision 2026-12-21). "Non-MCS" rows
+# ("all other plans") stay as labelled.
+MCS = re.compile(r"(?<!non)(?<!non-)(?<!non )\bmcs\b")
+
+
+def is_mcs(text: str) -> bool:
+    """True for an MCS label, not a non-MCS one."""
+    return bool(MCS.search(text))
+
+
 ANTHEM_NAMED = re.compile(r"anthem|elevance|\bwellpoint\b")
 
 
@@ -109,6 +123,7 @@ def rows(con) -> pd.DataFrame:
     frame["segment"] = [segment_of(t, lob) for t, lob in zip(text, frame["line_of_business"])]
     frame["name"] = text
     frame["bare_blue_cross"] = [anthem_by_bare_blue_cross(t) for t in text]
+    frame["mcs_unclear"] = [is_mcs(t) for t in text]
     return frame
 
 
