@@ -74,7 +74,7 @@ def parent_of(text: str) -> str:
 # next to ASO, JAA and other self-funded plans, apart from its commercial PPO/EPO/HMO/POS products, and
 # one hospital labels it "MCS Commercial/Covered California". Not clearly commercial, so MCS rows are
 # product "unclear": out of the primary match, in S2 only (my decision 2026-12-21). "Non-MCS" rows
-# ("all other plans") stay as labelled.
+# stay commercial: their labels say "all other plans" or "All Commercial Plans" (my decision 2026-12-21).
 MCS = re.compile(r"(?<!non)(?<!non-)(?<!non )\bmcs\b")
 
 
