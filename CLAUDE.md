@@ -20,6 +20,7 @@ Folders marked (planned) do not exist yet.
 - `tests/` pytest
 - `docs/guide.md` the build guide (Markdown export); reference for the plan
 - `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose
+- `docs/compliance_issues.md` problems in how insurer and hospital files are published, for the audit report
 
 ## Rules
 - Never commit data. In `data/`, only `MANIFEST.md` is tracked. Never commit any `.parquet` or `.duckdb` file, or `.env`.
