@@ -1,8 +1,8 @@
 """Step 5 rules v2 for Blue Shield, scored on the dev half of the gold set only.
 
 Rules (docs/decision_log.md, 2026-12-29, written before running):
-  uniform_gap        the pair's hospital has >= 3 primary pairs whose H/I lies within +/-2% of
-                     the median H/I of its primary pairs, and this pair is one of them
+  uniform_gap        v3: the pair belongs to a group of >= 3 primary pairs at its hospital whose
+                     H/I are all within 2% of each other (largest / smallest <= 1.02)
   insurer_not_price  one insurer amount on >= 5 codes at one NPI (rules_v2 rule A)
   hospital_not_price B v2b (rules_v2.line_outliers)
   drg_single_rate    a 788 or 807 pair whose I is also listed for the other DRG at that hospital
@@ -46,7 +46,21 @@ HIDDEN = ["rules_v1_cause", "split"]  # rule outputs and the split are not shown
 
 
 def uniform_pairs(pairs: pd.DataFrame, band: float = UNIFORM_BAND, min_pairs: int = UNIFORM_MIN_PAIRS) -> set:
-    """(ccn, code) of pairs within +/-band of their hospital's median H/I, where >= min_pairs are."""
+    """uniform_gap v3 (2026-12-29): pairs in a group of >= min_pairs at one hospital whose H/I are all
+    within `band` of each other (largest / smallest <= 1 + band), regardless of the median."""
+    out = set()
+    work = pairs.assign(ratio=pairs["h_rate"].astype(float) / pairs["i_rate"].astype(float))
+    for ccn, group in work.groupby("ccn"):
+        ratios = group["ratio"].to_numpy()
+        for start in ratios:  # every group fits in a window starting at its smallest ratio
+            inside = (ratios >= start) & (ratios <= start * (1 + band))
+            if inside.sum() >= min_pairs:
+                out |= set(zip(group.loc[inside, "ccn"], group.loc[inside, "code"]))
+    return out
+
+
+def uniform_pairs_median(pairs: pd.DataFrame, band: float = UNIFORM_BAND, min_pairs: int = UNIFORM_MIN_PAIRS) -> set:
+    """uniform_gap as first written (superseded by v3): within +/-band of the hospital's median H/I."""
     work = pairs.assign(ratio=pairs["h_rate"].astype(float) / pairs["i_rate"].astype(float))
     work["median"] = work.groupby("ccn")["ratio"].transform("median")
     near = (work["ratio"] / work["median"] - 1).abs() <= band

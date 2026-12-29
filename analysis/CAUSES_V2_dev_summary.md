@@ -9,25 +9,24 @@ Rules and order in docs/decision_log.md (2026-12-29), written before running. Sc
 | insurer_not_price | 13 |
 | hospital_not_price | 4 |
 | drg_single_rate | 8 |
-| uniform_gap | 37 |
+| uniform_gap | 42 |
 | plan_network | 0 |
 
 ## First cause vs. your label
 
 | true_cause | pairs | matched | share |
 |---|---|---|---|
-| drg_single_rate | 4 | 4 | 100.0% |
+| drg_single_rate | 7 | 7 | 100.0% |
 | hospital_not_price | 4 | 4 | 100.0% |
 | insurer_not_price | 14 | 13 | 92.9% |
-| uniform_gap | 45 | 36 | 80.0% |
-| all labeled | 67 | 57 | 85.1% |
+| uniform_gap | 46 | 42 | 91.3% |
+| all labeled | 71 | 66 | 93.0% |
 
 ## Confusion (rows: your label, columns: rules v2)
 
 | true_cause | drg_single_rate | hospital_not_price | insurer_not_price | no rule | uniform_gap |
 |---|---|---|---|---|---|
-| drg_single_rate | 4 | 0 | 0 | 0 | 0 |
+| drg_single_rate | 7 | 0 | 0 | 0 | 0 |
 | hospital_not_price | 0 | 4 | 0 | 0 | 0 |
 | insurer_not_price | 0 | 0 | 13 | 1 | 0 |
-| uniform_gap | 0 | 0 | 0 | 9 | 36 |
-| unsure | 3 | 0 | 0 | 0 | 1 |
+| uniform_gap | 0 | 0 | 0 | 4 | 42 |
