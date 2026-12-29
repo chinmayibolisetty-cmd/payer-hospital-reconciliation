@@ -1,0 +1,143 @@
+ccn,code,category,system_name,service_group,rate type,professional vs. facility,plan or network,timing,timing: file date,timing: system escalator,units or bundling,hospital data issue,missing field,cause
+050069,29881,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050069,45378,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050069,470,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050069,66984,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050069,807,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050078,29881,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050078,45378,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050078,470,different,Providence,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050078,66984,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050078,70553,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050078,73721,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050078,74177,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050078,77067,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050078,80053,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050078,807,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050078,85025,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050135,29881,very different,Prospect Medical Holdings,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050135,70553,very different,Prospect Medical Holdings,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050135,73721,very different,Prospect Medical Holdings,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050135,74177,very different,Prospect Medical Holdings,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050168,29881,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050168,45378,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050168,470,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050168,66984,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050168,807,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050180,29881,very different,John Muir Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050180,45378,very different,John Muir Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050224,788,different,Hoag Memorial Hospital Presbyterian,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050235,29881,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050235,45378,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050235,470,different,Providence,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050235,66984,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050235,70553,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050235,73721,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050235,74177,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050235,77067,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050235,80053,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050235,807,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050235,85025,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050278,29881,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050278,45378,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050278,470,different,Providence,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050278,66984,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050278,70553,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050278,73721,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050278,74177,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050278,77067,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050278,788,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050278,80053,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050278,807,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050278,85025,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050290,29881,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050290,45378,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050290,470,different,Providence,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050290,66984,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050290,70553,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050290,73721,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050290,74177,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050290,77067,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050290,788,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050290,80053,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050290,807,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050290,85025,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050353,29881,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050353,45378,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050353,470,different,Providence,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050353,66984,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050353,70553,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050353,73721,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050353,74177,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050353,77067,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050353,788,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050353,80053,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050353,807,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050353,85025,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050382,29881,very different,Emanate Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050382,45378,very different,Emanate Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050382,66984,very different,Emanate Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050382,70553,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050382,73721,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050382,74177,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050382,77067,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050382,788,very different,Emanate Health,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050382,80053,very different,Emanate Health,labs,False,False,True,True,True,False,False,False,False,plan or network
+050382,807,very different,Emanate Health,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050382,85025,very different,Emanate Health,labs,False,False,True,True,True,False,False,False,False,plan or network
+050414,29881,different,CommonSpirit Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050414,45378,different,CommonSpirit Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050414,66984,different,CommonSpirit Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050454,29881,very different,University of California Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050454,45378,very different,University of California Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050454,66984,very different,University of California Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050485,788,different,MemorialCare Health System,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050485,807,different,MemorialCare Health System,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050496,29881,very different,John Muir Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050496,45378,very different,John Muir Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050516,29881,different,CommonSpirit Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050516,45378,different,CommonSpirit Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050516,66984,different,CommonSpirit Health,procedures,False,True,False,True,True,False,False,False,False,professional vs. facility
+050567,29881,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050567,45378,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050567,470,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050567,66984,different,Providence,procedures,False,False,False,True,True,False,False,False,False,timing
+050567,788,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050567,807,different,Providence,inpatient,False,False,False,True,True,False,False,False,False,timing
+050597,29881,very different,Emanate Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050597,45378,very different,Emanate Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050597,66984,very different,Emanate Health,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050597,70553,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050597,73721,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050597,74177,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050597,77067,very different,Emanate Health,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050597,788,very different,Emanate Health,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050597,80053,very different,Emanate Health,labs,False,False,True,True,True,False,False,False,False,plan or network
+050597,807,very different,Emanate Health,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050597,85025,very different,Emanate Health,labs,False,False,True,True,True,False,False,False,False,plan or network
+050603,29881,different,MemorialCare Health System,procedures,False,False,False,True,True,False,False,False,False,timing
+050603,45378,different,MemorialCare Health System,procedures,False,False,False,True,True,False,False,False,False,timing
+050603,66984,different,MemorialCare Health System,procedures,False,False,False,True,True,False,False,False,False,timing
+050603,788,different,MemorialCare Health System,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050603,807,different,MemorialCare Health System,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050678,788,different,MemorialCare Health System,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050678,807,different,MemorialCare Health System,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050736,70553,different,AHMC HEALTHCARE INC,imaging,False,False,False,True,True,False,False,False,False,timing
+050736,73721,different,AHMC HEALTHCARE INC,imaging,False,False,False,True,True,False,False,False,False,timing
+050736,74177,different,AHMC HEALTHCARE INC,imaging,False,False,False,True,True,False,False,False,False,timing
+050761,29881,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050761,45378,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050761,470,different,Providence,inpatient,False,False,True,True,True,False,False,False,False,plan or network
+050761,66984,different,Providence,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050761,70553,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050761,73721,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050761,74177,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050761,77067,different,Providence,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050761,788,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050761,80053,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050761,807,different,Providence,inpatient,True,False,True,True,True,False,False,False,False,rate type
+050761,85025,different,Providence,labs,False,False,True,True,True,False,False,False,False,plan or network
+050780,29881,very different,Prospect Medical Holdings,procedures,False,False,True,True,True,False,False,False,False,plan or network
+050780,70553,very different,Prospect Medical Holdings,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050780,73721,very different,Prospect Medical Holdings,imaging,False,False,True,True,True,False,False,False,False,plan or network
+050780,74177,very different,Prospect Medical Holdings,imaging,False,False,True,True,True,False,False,False,False,plan or network

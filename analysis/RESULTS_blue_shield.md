@@ -126,7 +126,37 @@ Kaiser hospitals: 0 pairs on both sides (none expected; PLAN.md section 12).
 
 Added after the tag (docs/decision_log.md, 2026-12-29), before any result was computed: the primary model with ownership coded nonprofit vs. for-profit, because no government-owned hospital has a pair. Not part of the headline.
 
-**Exploratory primary model (nonprofit vs. for-profit):** not estimable (did not converge; did not converge (labs merged into imaging)).
+**Exploratory primary model (nonprofit vs. for-profit):** not estimable (did not converge with labs as their own group; did not converge with labs merged into imaging).
+
+### Exploratory, not pre-registered: without Providence, and a copy check (post-tag; docs/decision_log.md, 2026-12-29)
+
+**Primary agreement without Providence** (all 16 Providence hospitals in the 200-hospital sample removed from both sides; 9 of them had scored pairs). Not part of the headline.
+
+| Measure | Value | 95% CI |
+|---|---|---|
+| Pairs scored | 164 (28 hospitals, 16 systems) |  |
+| Agreement (exact + close) | 65.9% | 40.4%–85.7% |
+| Chance baseline (200 shuffles, same rule, without Providence) | 15.5% | 95% range 9.1%–21.3% |
+| Agreement above chance | 50.4 points |  |
+
+| category | n | share | 95% CI |
+|---|---|---|---|
+| exact | 10 | 6.1% | 0.0%–18.5% |
+| close | 98 | 59.8% | 33.0%–78.9% |
+| different | 19 | 11.6% | 1.3%–22.2% |
+| very different | 37 | 22.6% | 2.2%–53.1% |
+
+**Copy check, S4 6-month group** (7 hospitals whose file is within 6 months of 2026-12-01; counts only). For each hospital: codes where its Blue Shield (primary-matched) rate equals a 1344 rate to the cent, and how many of those identical values the same file also posts for another payer. An identical value posted for several payers can be a shared fee schedule or a rate copied across payer lines; this check does not say which.
+
+| ccn | codes with a Blue Shield rate | codes identical to a 1344 rate | of those, same value posted for another payer | other payer names with an identical value | their parent companies |
+|---|---|---|---|---|---|
+| 050102 | 7 | 0 | 0 | 0 |  |
+| 050194 | 6 | 2 | 2 | 4 | UnitedHealthcare; other / unnamed |
+| 050226 | 6 | 0 | 0 | 0 |  |
+| 050231 | 9 | 0 | 0 | 0 |  |
+| 050238 | 3 | 2 | 0 | 0 |  |
+| 050746 | 10 | 2 | 0 | 0 |  |
+| 050747 | 10 | 2 | 0 | 0 |  |
 
 ## 10. Sensitivity checks and replication (each reported separately, never pooled)
 

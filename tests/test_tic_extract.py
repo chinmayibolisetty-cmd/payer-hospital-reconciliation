@@ -182,3 +182,11 @@ def test_invalid_utf8_in_a_name_is_repaired_and_rows_survive(tmp_path: Path) -> 
     path.write_bytes(body)
     rows, log = extract(str(path), "Test", KEPT)
     assert len(rows) == 3 and log.utf8_repaired
+
+
+def test_raw_tab_inside_a_name_is_repaired_and_rows_survive(tmp_path: Path) -> None:
+    body = json.dumps(sample(), indent="\t").replace('"Test Plan"', '"Test\tPlan"').encode()
+    path = tmp_path / "2026-12-01_KPIC_NC-COMMERCIAL_in-network-rates.json"
+    path.write_bytes(body)
+    rows, log = extract(str(path), "Test", KEPT)
+    assert len(rows) == 3 and log.utf8_repaired

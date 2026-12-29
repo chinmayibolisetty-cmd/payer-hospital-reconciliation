@@ -235,7 +235,7 @@ def model_result(cells: pd.DataFrame, ownership: list[str] = ("nonprofit", "for-
             reasons.append(f"{type(error).__name__}" + (" (labs merged into imaging)" if merge_labs else ""))
             continue
         if not fit.mle_retvals.get("converged", False) or not np.all(np.isfinite(fit.bse)):
-            reasons.append("did not converge" + (" (labs merged into imaging)" if merge_labs else ""))
+            reasons.append("did not converge" + (" with labs merged into imaging" if merge_labs else " with labs as their own group"))
             continue
         ci = fit.conf_int()
         table = pd.DataFrame({"odds ratio": np.exp(fit.params), "low": np.exp(ci[0]), "high": np.exp(ci[1])})
@@ -360,7 +360,10 @@ def exploratory_without(name: str, hospital: pd.DataFrame, insurer: pd.DataFrame
     both = scored(cells)
     agree = stat_with_interval(both, agreement, "system", reps).loc["exact + close"]
     base = baseline(h, i, rt)["exact_close"]
-    return {"system": name, "hospitals removed": len(ccns), "pairs": len(both), "hospitals": both["ccn"].nunique(),
+    paired_before = scored(cells_for(hospital, insurer, rate_type_only))
+    return {"system": name, "hospitals removed": len(ccns),
+            "removed with pairs": int(paired_before["ccn"].isin(ccns).groupby(paired_before["ccn"]).any().sum()),
+            "pairs": len(both), "hospitals": both["ccn"].nunique(),
             "systems": both["system"].nunique(), "agreement": agree, "baseline": base,
             "categories": share_table(both, "category", rc.SCORED, "system", reps)}
 
@@ -583,10 +586,10 @@ def main() -> None:
                "model with ownership coded nonprofit vs. for-profit, because no government-owned hospital has a pair. "
                "Not part of the headline.\n")
     out.append(model_text(exploratory, "Exploratory primary model (nonprofit vs. for-profit)") + "\n")
-    out.append("## Exploratory, not pre-registered (post-tag; docs/decision_log.md, 2026-12-29)\n")
+    out.append("### Exploratory, not pre-registered: without Providence, and a copy check (post-tag; docs/decision_log.md, 2026-12-29)\n")
     np_agree, np_base = no_providence["agreement"], no_providence["baseline"]
-    out.append(f"**Primary agreement without Providence** ({no_providence['hospitals removed']} Providence hospitals "
-               f"removed from both sides). Not part of the headline.\n")
+    out.append(f"**Primary agreement without Providence** (all {no_providence['hospitals removed']} Providence hospitals in the "
+               f"200-hospital sample removed from both sides; {no_providence['removed with pairs']} of them had scored pairs). Not part of the headline.\n")
     out.append(md_table(pd.DataFrame([
         ("Pairs scored", f"{no_providence['pairs']} ({no_providence['hospitals']} hospitals, {no_providence['systems']} systems)", ""),
         ("Agreement (exact + close)", pct(np_agree["value"]), interval(np_agree["low"], np_agree["high"])),

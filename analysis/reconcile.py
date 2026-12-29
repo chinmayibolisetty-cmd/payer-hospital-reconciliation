@@ -453,7 +453,8 @@ def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True
     frame = con.sql("""
         select ccn, code, payer_name, payer_name_raw, plan_name, line_of_business, billing_class,
                setting, methodology, mrf_effective_date, is_comparable_dollar, is_stale_file,
-               negotiated_dollar as rate, price_list_id
+               negotiated_dollar as rate, price_list_id, billing_class_unknown, is_over_50x_median,
+               is_under_50th_median, is_under_1_dollar, is_duplicate
         from hosp
     """).df()
     text = [hb.label_text(*r) for r in frame[["payer_name", "payer_name_raw", "plan_name"]].itertuples(index=False)]

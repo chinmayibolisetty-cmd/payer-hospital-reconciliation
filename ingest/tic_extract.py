@@ -227,11 +227,16 @@ class ZipMemberReader(io.RawIOBase):
         return size
 
 
-class Utf8Repair(io.RawIOBase):
-    """Byte stream with invalid UTF-8 sequences replaced by U+FFFD; valid bytes pass unchanged.
+CONTROL_TO_SPACE = bytes(32 if b < 32 else b for b in range(256))
 
-    Used only after a file fails to parse for invalid UTF-8 (Kaiser's files carry Latin-1 bytes
-    in provider names). Invalid bytes occur inside JSON strings, so the JSON stays valid.
+
+class Utf8Repair(io.RawIOBase):
+    """Byte stream with invalid UTF-8 replaced by U+FFFD and raw control bytes by spaces.
+
+    Used only after a file fails to parse for either problem (Kaiser's files carry Latin-1 bytes
+    and raw tab characters inside provider names). Control bytes (0x00-0x1F) are legal in JSON only
+    as whitespace between tokens, where a space means the same, and never occur inside a multibyte
+    UTF-8 sequence, so the JSON keeps its structure; only text inside names changes.
     """
 
     def __init__(self, raw: IO[bytes]) -> None:
@@ -245,7 +250,7 @@ class Utf8Repair(io.RawIOBase):
     def readinto(self, buffer) -> int:
         while not self.pending:
             chunk = self.raw.read(READ_CHUNK)
-            self.pending = self.decoder.decode(chunk, final=not chunk).encode("utf-8")
+            self.pending = self.decoder.decode(chunk, final=not chunk).encode("utf-8").translate(CONTROL_TO_SPACE)
             if not chunk:
                 break
         size = min(len(buffer), len(self.pending))
@@ -254,8 +259,10 @@ class Utf8Repair(io.RawIOBase):
 
 
 def invalid_utf8(error: Exception) -> bool:
-    """True for a parser error caused by invalid UTF-8 bytes."""
-    return "invalid bytes in UTF8" in str(error) or isinstance(error, UnicodeDecodeError)
+    """True for a parser error caused by invalid UTF-8 bytes or a raw control byte inside a string."""
+    text = str(error)
+    return ("invalid bytes in UTF8" in text or "invalid character inside string" in text
+            or isinstance(error, UnicodeDecodeError))
 
 
 def open_json(source: str, repair_utf8: bool = False) -> tuple[IO[bytes], CountingReader, CountingReader]:
