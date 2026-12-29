@@ -127,3 +127,49 @@ def test_zip_input_gives_the_same_rows_as_plain(files: tuple[str, str], tmp_path
     columns = ["ccn", "npi", "tin", "billing_code", "negotiated_rate", "billing_class", "setting"]
     pd.testing.assert_frame_equal(plain[columns], zipped[columns])
     assert len(zipped) == 3
+
+
+def test_resuming_reader_continues_from_the_next_byte(monkeypatch) -> None:
+    import io as _io
+
+    from tic_extract import ResumingRaw
+
+    data = bytes(range(256)) * 40
+    calls = []
+
+    class Flaky:
+        def __init__(self, start: int, fail_at: int | None) -> None:
+            self.body, self.pos, self.fail_at = _io.BytesIO(data[start:]), start, fail_at
+
+        def read(self, n: int) -> bytes:
+            if self.fail_at is not None and self.pos >= self.fail_at:
+                raise ConnectionError("dropped")
+            chunk = self.body.read(min(n, 500))
+            self.pos += len(chunk)
+            return chunk
+
+        def close(self) -> None:
+            pass
+
+    def opener(url: str, start: int) -> Flaky:
+        calls.append(start)
+        return Flaky(start, 3000 if start == 0 else None)
+
+    reader = _io.BufferedReader(ResumingRaw("http://x/f.json.gz", opener=opener))
+    import tic_extract
+    monkeypatch.setattr(tic_extract.time, "sleep", lambda s: None)  # no waiting in the test
+    assert reader.read() == data and calls == [0, 3000]
+
+
+def test_resume_refuses_a_server_that_ignores_range(monkeypatch) -> None:
+    import tic_extract
+
+    class Response:
+        status = 200
+
+        def close(self) -> None:
+            pass
+
+    monkeypatch.setattr(tic_extract.urllib.request, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(ConnectionError):
+        tic_extract.open_url("http://x/f.json.gz", 100)

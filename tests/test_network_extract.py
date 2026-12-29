@@ -143,3 +143,10 @@ def test_kaiser_networks_by_entity_and_region() -> None:
 
 def test_kaiser_screening_skips_kaiser_owned_hospitals() -> None:
     assert drop_kaiser_hospitals({"1": "050001", "2": "050002"}, {"050002"}) == {"1": "050001"}
+
+
+def test_a_part_that_fails_to_screen_is_recorded_not_raised() -> None:
+    from network_extract import screen_one
+
+    result = screen_one(("/no/such/part.json.gz", "part.json.gz", "N", 10, KEPT))
+    assert result["matched_npis"] == 0 and result["error"].startswith("FileNotFoundError")

@@ -123,11 +123,59 @@ def c_backend() -> Any:
     return ijson.get_backend("yajl2_c")
 
 
+MAX_RESUMES = 20
+
+
+def open_url(url: str, start: int) -> IO[bytes]:
+    """GET a URL from byte `start`; a resumed request must come back as 206 Partial Content."""
+    headers = {"User-Agent": USER_AGENT} | ({"Range": f"bytes={start}-"} if start else {})
+    response = urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=120)
+    if start and getattr(response, "status", 206) != 206:
+        response.close()
+        raise ConnectionError(f"server ignored the Range request at byte {start}")
+    return response
+
+
+class ResumingRaw(io.RawIOBase):
+    """A URL read as a stream that reopens it from the next byte after a dropped connection.
+
+    Nothing is written to disk; downstream decompression and parsing never notice a resume.
+    """
+
+    def __init__(self, url: str, opener=open_url, max_resumes: int = MAX_RESUMES) -> None:
+        self.url, self.opener, self.max_resumes = url, opener, max_resumes
+        self.position, self.resumes = 0, 0
+        self.response = opener(url, 0)
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        while True:
+            try:
+                chunk = self.response.read(len(buffer))
+                break
+            except (TimeoutError, ConnectionError, OSError) as error:
+                if self.resumes >= self.max_resumes:
+                    raise
+                self.resumes += 1
+                print(f"  {self.url.rsplit('/', 1)[-1][:60]}: connection lost at byte {self.position} "
+                      f"({type(error).__name__}); resume {self.resumes}", flush=True)
+                time.sleep(min(60, 5 * self.resumes))
+                self.response = self.opener(self.url, self.position)
+        buffer[:len(chunk)] = chunk
+        self.position += len(chunk)
+        return len(chunk)
+
+    def close(self) -> None:
+        self.response.close()
+        super().close()
+
+
 def open_raw(source: str) -> IO[bytes]:
-    """Open a URL or a local path as a byte stream (no local copy of a URL is made)."""
+    """Open a URL (resumable, no local copy) or a local path as a byte stream."""
     if re.match(r"https?://", source):
-        request = urllib.request.Request(source, headers={"User-Agent": USER_AGENT})
-        return urllib.request.urlopen(request, timeout=120)
+        return ResumingRaw(source)
     return open(source, "rb")
 
 

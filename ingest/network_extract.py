@@ -19,6 +19,7 @@ Health Net stays "products combined" (its one California file).
 
 Usage:
   python ingest/network_extract.py representatives
+  python ingest/network_extract.py run [--insurers healthnet kaiser ...]   # screen, cap, extract (resumable)
   python ingest/network_extract.py screen --insurer anthem --network "CA PPO SELECT" [--limit N]
 """
 
@@ -291,6 +292,8 @@ def representatives(counts: pd.DataFrame) -> pd.DataFrame:
         if key in FIXED:
             product, network = FIXED[key]
             size = int(candidate_parts(key)["size_bytes"].sum()) if key == "healthnet" else 0
+            if key == "healthnet":  # the inventory's label for its one combined file
+                network = candidate_parts(key)["network_label"].iloc[0]
             frames.append(pd.DataFrame([{"insurer": key, "role": "primary (fixed)", "product": product,
                                          "network": network, "parts": 1 if size else 0, "bytes": size,
                                          "extracted_bytes": size, "status": "full" if size else "done"}]))
@@ -306,10 +309,124 @@ def representatives(counts: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True)[columns]
 
 
+# ---------------------------------------------------------------- full run per insurer (resumable)
+
+TIC_DIR = ROOT / "data" / "interim" / "tic"
+RUN_WORKERS = 4  # parts streamed at once
+
+
+def kept_for(insurer: str) -> dict[str, str]:
+    """Kept NPIs for an insurer (Kaiser: without Kaiser-owned hospitals)."""
+    kept = te.load_kept_npis()
+    return drop_kaiser_hospitals(kept, kaiser_ccns()) if insurer == "kaiser" else kept
+
+
+def plan_networks(insurer: str) -> pd.DataFrame:
+    """The insurer's networks in extraction order (primary largest first, then replication)."""
+    counts = pd.read_csv(ROOT / "ingest" / "hospital_insurer_products.csv")
+    table = representatives(counts)
+    return table[table["insurer"] == insurer].reset_index(drop=True)
+
+
+def safe_name(text: str) -> str:
+    """A file-system-safe name."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", text).strip("_")
+
+
+def screen_one(args: tuple[str, str, str, int, dict]) -> dict:
+    """Pass 1 on one part (for a worker process); failures are recorded, not raised."""
+    source, file_name, network, size, kept = args
+    try:
+        result = screen_part(source, kept)
+    except Exception as error:  # a part that cannot be read is reported, never skipped silently
+        result = {"source": source, "matched_npis": 0, "npis": "", "hospitals": "", "remote_references": 0,
+                  "error": f"{type(error).__name__}: {error}"[:300]}
+    return result | {"file_name": file_name, "network": network, "size_bytes": size}
+
+
+def screen_network(insurer: str, network: str, kept: dict[str, str]) -> pd.DataFrame:
+    """Pass 1 on every part of a network, resuming from parts already screened."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    path = SCREEN_DIR / insurer / f"{safe_name(network)}.parquet"
+    done = pd.read_parquet(path) if path.exists() else pd.DataFrame()
+    if not done.empty and "error" in done:
+        done = done[done["error"].isna()]  # failed parts are retried
+    parts = network_parts(insurer, network)
+    todo = parts[~parts["source"].isin(set(done.get("source", [])))]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    jobs = [(p.source, p.file_name, network, int(p.size_bytes), kept) for p in todo.itertuples(index=False)]
+    rows = [done] if not done.empty else []
+    with ProcessPoolExecutor(RUN_WORKERS) as pool:
+        for n, result in enumerate(pool.map(screen_one, jobs), 1):
+            rows.append(pd.DataFrame([result]))
+            pd.concat(rows, ignore_index=True).to_parquet(path, index=False)  # checkpoint after every part
+            print(f"[{insurer}] screened {network} {n}/{len(jobs)}: {result['file_name'][:60]} "
+                  f"{result['matched_npis']} NPIs{' ERROR ' + result['error'] if result.get('error') else ''}",
+                  flush=True)
+    return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
+
+
+def extract_one(args: tuple[str, str, str, dict, str]) -> dict:
+    """Pass 1 + pass 2 on one selected part, saved as its own Parquet (for a worker process)."""
+    source, file_name, insurer, kept, out = args
+    try:
+        frame, log = te.extract(source, insurer, kept)
+        frame["source_url"] = source
+        frame.to_parquet(out, index=False)
+        return {"file_name": file_name, "rows": len(frame), "error": None}
+    except Exception as error:
+        return {"file_name": file_name, "rows": 0, "error": f"{type(error).__name__}: {error}"[:300]}
+
+
+def run_insurer(insurer: str, cap_bytes: int = DOWNLOAD_CAP_BYTES) -> dict:
+    """Screen every network, choose parts under the cap, extract them, pool primary and replication."""
+    import json
+    from concurrent.futures import ProcessPoolExecutor
+
+    kept = kept_for(insurer)
+    plan = plan_networks(insurer)
+    plan = plan[plan["parts"] > 0]
+    screens = []
+    for row in plan.itertuples(index=False):
+        screen = screen_network(insurer, row.network, kept)
+        screens.append(screen.assign(role=row.role))
+    selected, reports = choose_across_networks(screens, cap_bytes)
+    errors = pd.concat(screens)["error"].notna().sum() if any("error" in s for s in screens) else 0
+    part_dir = TIC_DIR / insurer
+    part_dir.mkdir(parents=True, exist_ok=True)
+    jobs = []
+    for part in selected.itertuples(index=False):
+        out = part_dir / f"{safe_name(part.network)}__{safe_name(part.file_name)[:120]}.parquet"
+        if not out.exists():
+            jobs.append((part.source, part.file_name, insurer, kept, str(out)))
+    with ProcessPoolExecutor(RUN_WORKERS) as pool:
+        for n, result in enumerate(pool.map(extract_one, jobs), 1):
+            print(f"[{insurer}] extracted {n}/{len(jobs)}: {result['file_name'][:60]} {result['rows']} rows"
+                  f"{' ERROR ' + result['error'] if result['error'] else ''}", flush=True)
+    pooled = {}
+    for role in ("primary", "primary (fixed)", "replication"):
+        names = selected.loc[selected["role"] == role]
+        files = [part_dir / f"{safe_name(n)}__{safe_name(f)[:120]}.parquet"
+                 for n, f in zip(names["network"], names["file_name"])]
+        frames = [pd.read_parquet(f) for f in files if f.exists()]
+        if frames:
+            label = "replication" if role == "replication" else "primary"
+            frame = pool_networks(frames)
+            frame.to_parquet(TIC_DIR / f"{insurer}_{label}.parquet", index=False)
+            pooled[label] = len(frame)
+    report = {"insurer": insurer, "networks": [r | {"network": n} for r, n in zip(reports, plan["network"])],
+              "screen_errors": int(errors), "pooled_rows": pooled}
+    (SCREEN_DIR / insurer / "run_report.json").write_text(json.dumps(report, indent=1, default=str))
+    print(f"[{insurer}] done: {pooled}; screen errors {errors}", flush=True)
+    return report
+
+
 def main(argv: list[str] | None = None) -> None:
     """Pass-1 screen of a network's parts (smallest first with --limit); writes a Parquet."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["screen", "representatives"])
+    parser.add_argument("command", choices=["screen", "representatives", "run"])
+    parser.add_argument("--insurers", nargs="*", default=["healthnet", "kaiser", "cigna", "aetna", "uhc", "anthem"])
     parser.add_argument("--insurer")
     parser.add_argument("--network")
     parser.add_argument("--limit", type=int, help="screen only the N smallest parts (a test)")
@@ -320,6 +437,10 @@ def main(argv: list[str] | None = None) -> None:
         table["GB"] = (table["bytes"] / 1e9).round(3)
         table["extracted GB"] = (table["extracted_bytes"] / 1e9).round(3)
         print(table.drop(columns=["bytes", "extracted_bytes"]).to_string(index=False))
+        return
+    if args.command == "run":
+        for insurer in args.insurers:
+            run_insurer(insurer)
         return
     if not (args.insurer and args.network):
         parser.error("screen needs --insurer and --network")
