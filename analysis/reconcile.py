@@ -4,7 +4,7 @@ Implements analysis/PLAN.md. Before the `preregistration-v1` tag this module is 
   * write the hand-check file (matching keys only, no rate columns),
   * run the synthetic dry run (made-up rates with a known mix of categories),
   * run the shuffled dry run (insurer rates moved to other hospitals within each code).
-No function here prints real agreement.
+No function here prints real agreement; after the tag, analysis/results_blue_shield.py uses it.
 
 Usage:
   python analysis/reconcile.py handcheck
@@ -334,7 +334,7 @@ def score_cells(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: s
     rows = []
     for cell in sorted(set(h.index) | set(i.index) | (rate_type_only & set(h.index))):
         hs, ins = h.get(cell), i.get(cell)
-        gap = None
+        gap = h_rate = i_rate = None
         if hs is not None and ins is not None:
             h_rate, i_rate = pair_rule(hs, ins)
             category = classify(h_rate, i_rate)
@@ -344,6 +344,7 @@ def score_cells(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: s
         else:
             category = "hospital only" if hs is not None else "insurer only"
         rows.append({"ccn": cell[0], "code": cell[1], "category": category, "rel_gap": gap,
+                     "h_rate": h_rate, "i_rate": i_rate,
                      "n_hospital": len(hs or []), "n_insurer": len(ins or [])})
     return pd.DataFrame(rows)
 
@@ -441,7 +442,8 @@ def campus_dropped(ccn: str, plan_name: str | None) -> bool:
     return bool(words & rule["drop_tags"])
 
 
-def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True) -> pd.DataFrame:
+def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True,
+                  window_months: float = WINDOW_MONTHS) -> pd.DataFrame:
     """Hospital Blue Shield rows passing the primary rules, with keys and the dollar rate.
 
     Rules: Blue Shield of California; product in the match set; is_comparable_dollar; not
@@ -462,7 +464,7 @@ def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True
     frame["group"] = [hb.match_group(p, r) for p, r in labels]
     gap = (pd.to_datetime(frame["mrf_effective_date"]) - TOC_DATE).dt.days.abs() / DAYS_PER_MONTH
     keep = (frame["group"].isin(hb.MATCHES[match]) & frame["is_comparable_dollar"].astype(bool)
-            & (frame["billing_class"] != "professional") & (gap <= WINDOW_MONTHS))
+            & (frame["billing_class"] != "professional") & (gap <= window_months))
     keep &= np.array([setting_allowed(c, st) for c, st in zip(frame["code"], frame["setting"])], dtype=bool)
     keep &= np.array([not campus_dropped(c, pn) for c, pn in zip(frame["ccn"], frame["plan_name"])], dtype=bool)
     if not keep_unknown_billing:
