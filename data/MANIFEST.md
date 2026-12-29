@@ -110,3 +110,17 @@ TOC URLs for the rows read 2026-12-21 were found through AccessMRF's source API 
 | --- | --- | --- | --- | --- | --- |
 | data/raw/cms_hospital_enrollments_2026-11-12.csv | https://data.cms.gov/sites/default/files/2026-11/68a679e0-ec3c-4c6f-98cf-566084547755/Hospital_Enrollments_2026.11.12.csv, found through https://data.cms.gov/data.json (dataset "Hospital Enrollments", provider characteristics / hospitals and other facilities); downloaded 2026-12-21; Last-Modified 2026-11-16 15:13:08 GMT | 2026-11-01 (file dated 2026-11-12) | 9,120 (551 in California) | 3,089,060 | d7ce302f73195b3ce6018291f3ee82af0ec026e51a3145bb9af41be8fbaa194e |
 | ingest/npi_enrollment_review.csv (tracked; written by analysis/crosschecks.py) | kept NPIs enrolled under a different CCN, for manual review | – | 5 | – | f9727009f95ecbda743d15cdb03fbd28de44721941bea8acf6b333ce4f7075b0 |
+
+<!-- other-insurers:start -->
+
+## Other insurers' extracts (PLAN.md 4A; `python ingest/network_extract.py run`)
+
+Streamed from the insurers' servers and filtered while reading; the source files were never saved. Per-part extracts sit in `data/interim/tic/<insurer>/`, pass-1 screens and `run_report.json` in `data/interim/tic_screen/<insurer>/`. Pooled files are de-duplicated across parts and networks (rule 5).
+
+| File | Source files (distinct) | File dates | Rows | SHA-256 |
+|---|---|---|---|---|
+| data/interim/tic/healthnet_primary.parquet | 2026-12-03_centene-management-company-llc_healthnet-ca_in-network.json | 2026-12-03 | 3 | cca238aa9bcc4231982f355cb3d0ce9b1bf95ae5055072057c81ccc0965cc8d0 |
+| data/interim/tic/kaiser_primary.parquet | 2026-12-01_KFHP_NC-COMMERCIAL_in-network-rates.zip; 2026-12-01_KFHP_SC-COMMERCIAL_in-network-rates.zip | 2026-12-01 | 12336 | b34b075256d69fba31e77285ea56d593721f374952b74aae39ef6c2f614f4c10 |
+| data/interim/tic/kaiser_replication.parquet | 2026-12-01_KPIC_NC-COMMERCIAL_in-network-rates.zip | 2026-12-01 | 7786 | 704bb0089f377c8f07392fa9402202b7391949fdd6e142640b1476bf0d70cd49 |
+
+<!-- other-insurers:end -->

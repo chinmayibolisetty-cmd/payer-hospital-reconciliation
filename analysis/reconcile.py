@@ -400,21 +400,24 @@ def extract_path(network: str) -> Path:
 
 
 def insurer_rows(network: str = "1344", exclude_multi_site: bool = False,
-                 site_tolerance: int = HOUSE_NUMBER_TOLERANCE) -> tuple[pd.DataFrame, set[tuple[str, str]]]:
+                 site_tolerance: int = HOUSE_NUMBER_TOLERANCE, path: Path | None = None,
+                 toc_date: pd.Timestamp = TOC_DATE, rows: pd.DataFrame | None = None) -> tuple[pd.DataFrame, set[tuple[str, str]]]:
     """Insurer rows passing the primary rules, and the rate-type-only cells.
 
     Rules: institutional; setting by code type; no 26/TC modifier; not expired.
     Scored rows are dollar rates (negotiated, fee schedule); per diem and percentage
-    cells are returned separately as rate-type mismatches.
+    cells are returned separately as rate-type mismatches. `path` (or already-read `rows`) and
+    `toc_date` let another insurer's pooled extract be read under the same rules
+    (analysis/gates_insurers.py).
     """
-    frame = pd.read_parquet(extract_path(network))
+    frame = rows.copy() if rows is not None else pd.read_parquet(path or extract_path(network))
     frame = frame[frame["billing_class"] == "institutional"].copy()
     drg = frame["billing_code"].isin(DRGS)
     setting_ok = (drg & frame["setting"].isin(["inpatient", "both"])) | (~drg & frame["setting"].isin(["outpatient", "both"]))
     modifiers = frame["billing_code_modifier"].fillna("").str.split(",")
     no_component = ~modifiers.apply(lambda m: bool(COMPONENT_MODIFIERS & set(m)))
     expires = pd.to_datetime(frame["expiration_date"], errors="coerce")
-    not_expired = expires.isna() | (expires >= TOC_DATE) | frame["expiration_date"].eq("9999-12-31")
+    not_expired = expires.isna() | (expires >= toc_date) | frame["expiration_date"].eq("9999-12-31")
     other_campus = frame.apply(lambda r: r["npi"] in CAMPUS_RULES.get(r["ccn"], {}).get("drop_npis", set()), axis=1)
     excluded = set(zip(*[npi_exclusions()[c] for c in ("ccn", "npi")]))
     if exclude_multi_site:  # S8 (exact addresses) or S8b (site_tolerance=100)
