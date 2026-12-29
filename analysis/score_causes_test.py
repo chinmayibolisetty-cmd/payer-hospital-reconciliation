@@ -32,6 +32,21 @@ BLIND = PRIVATE / "gold_blind_second_labeler.csv"
 BLIND_N = 20
 BLIND_SEED = 20261230  # fixed before drawing (docs/decision_log.md, 2026-12-29)
 V1_TO_LABEL = {"plan or network": "plan_network"}  # every other v1 cause has no counterpart
+V1_TEXT = ("Rules v1 were causes written before any rate was compared (rate type, professional vs. facility, plan "
+           "or network, timing, units or bundling, hospital data issue). They were pre-written causes that didn't "
+           "fit the data: the patterns found in the labeled pairs are not among them, and the two v1 tests that "
+           "fired most (a PPO/EPO plan label the primary match already accepts, and a file-date gap present for "
+           "nearly every pair) did not separate pairs. The table below only shows where v1 put the labeled pairs; "
+           "it is not a performance comparison with rules v2.")
+LIMITS = ["- **Single labeler.** One person labeled every pair, after seeing how rules v2 behaved on the dev half, "
+          "and the uniform_gap label and rule describe nearly the same pattern. The agreement below shows that rules "
+          "v2 reproduce that person's judgement consistently, not that they are independently correct. A second, "
+          "blind labeler is labeling 20 test pairs with a codebook that does not mention the rules; agreement "
+          "between labelers (Cohen's kappa) is pending.",
+          "- **Known limit of rules v2.** insurer_not_price needs one amount repeated on 5 or more codes at one NPI; "
+          "an amount repeated on fewer codes is missed (the 2 test misses and the 1 dev miss are of this kind).",
+          "- **Out-of-sample test pre-registered.** Frozen rules v2 will be applied unchanged to other insurers' "
+          "mismatches, with a fresh blind-labeled sample per insurer (docs/decision_log.md, 2026-12-29)."]
 
 
 def v1_prediction(cause: str) -> str:
@@ -87,20 +102,22 @@ def main() -> None:
     test = test.merge(flags, on=["ccn", "code"], how="left")
     test["v1_prediction"] = test["rules_v1_cause"].map(v1_prediction)
     labeled = test[test["true_cause"] != "unsure"]
-    out = ["# Step 5 causes on the test half: rules v1 vs. frozen rules v2 (aggregates only)\n",
+    out = ["# Step 5 causes on the test half: frozen rules v2, and what rules v1 did (aggregates only)\n",
            "Exploratory, not pre-registered. Rules v2 frozen at commit 1b7ace5 before this scoring; definitions in "
            "docs/decision_log.md (2026-12-29). Test half: 71 mismatched Blue Shield pairs, hand-labeled by one "
-           f"labeler; {int((test['true_cause'] == 'unsure').sum())} labeled unsure are left out, leaving "
+           f"labeler; pairs labeled unsure ({int((test['true_cause'] == 'unsure').sum())}) are left out, leaving "
            f"{len(labeled)}. A cause is a possible benign explanation, not a finding that either side is wrong. "
-           "Rules v1's vocabulary has no counterpart for most labels, so its low score is by construction.\n"]
-    for name, column in (("Rules v1 (as written before running)", "v1_prediction"), ("Rules v2 (frozen)", "v2_cause")):
-        table = per_cause(labeled["true_cause"], labeled[column])
-        accuracy = float((labeled["true_cause"] == labeled[column]).mean())
-        confusion = pd.crosstab(labeled["true_cause"], labeled[column]).reset_index()
-        out += [f"## {name}\n", f"Accuracy: {rb.pct(accuracy)} ({int((labeled['true_cause'] == labeled[column]).sum())}"
-                f" of {len(labeled)}); macro F1 over labeled causes: {macro_f1(table):.2f}.\n",
-                rb.md_table(formatted(table)) + "\n", "Confusion (rows: label, columns: rules):\n",
-                rb.md_table(confusion) + "\n"]
+           "\n", "## Limitations\n", "\n".join(LIMITS) + "\n"]
+    table = per_cause(labeled["true_cause"], labeled["v2_cause"])
+    accuracy = float((labeled["true_cause"] == labeled["v2_cause"]).mean())
+    out += ["## Rules v2 (frozen)\n",
+            f"Agreement with the labels: {rb.pct(accuracy)} ({int((labeled['true_cause'] == labeled['v2_cause']).sum())}"
+            f" of {len(labeled)}); macro F1 over labeled causes: {macro_f1(table):.2f}.\n",
+            rb.md_table(formatted(table)) + "\n", "Confusion (rows: label, columns: rules v2):\n",
+            rb.md_table(pd.crosstab(labeled["true_cause"], labeled["v2_cause"]).reset_index()) + "\n",
+            "## Rules v1: pre-written causes that didn't fit the data\n", V1_TEXT + "\n",
+            "Where v1 put the labeled pairs (rows: label, columns: v1 cause):\n",
+            rb.md_table(pd.crosstab(labeled["true_cause"], labeled["rules_v1_cause"]).reset_index()) + "\n"]
     OUT.write_text("\n".join(out))
     keep = ["row", "system_name", "ccn", "code", "true_cause", "rules_v1_cause", "v1_prediction", "v2_cause",
             *c2.ORDER, "note"]

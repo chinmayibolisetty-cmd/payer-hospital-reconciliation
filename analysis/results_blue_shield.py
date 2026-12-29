@@ -487,6 +487,26 @@ def aggregate_copy_check(section: str) -> str:
             "the same file posts the same value for another payer.\n\n")
 
 
+STEP5_NOTE = """## Step 5: causes of mismatches (exploratory, post-tag)
+
+Possible benign causes of the mismatched pairs are in analysis/CAUSES_test_scores.md (aggregates; rules and
+labels in docs/decision_log.md, 2026-12-29). A cause is a possible explanation found in the two files, not a
+finding that either side is wrong.
+
+- **Rules v1** were pre-written causes that didn't fit the data. They are reported as such, not as a
+  performance comparison.
+- **Rules v2** were written on a hand-labeled dev half and frozen before being run on the test half.
+- **Single labeler:** one person labeled every pair, after seeing rules v2 on the dev half, so agreement shows
+  consistency with that person's judgement, not independent correctness. A second, blind labeler is labeling
+  20 test pairs; Cohen's kappa is pending.
+- **Known limit of rules v2:** an insurer amount repeated on fewer than 5 codes at one NPI is not recognized as
+  a non-price amount.
+- **Out-of-sample test** (pre-registered 2026-12-29): frozen rules v2 applied unchanged to each other insurer
+  that passes the gate, with a fresh blind-labeled sample.
+
+"""
+
+
 def public_version(text: str) -> str:
     """RESULTS without system or hospital names: by-system section and named exploratory items withheld."""
     out = []
@@ -498,6 +518,8 @@ def public_version(text: str) -> str:
             out.append("### Exploratory, not pre-registered: agreement without one system, and a copy check "
                        "(post-tag; docs/decision_log.md, 2026-12-29)\n\n"
                        "**Agreement without one system:** " + WITHHELD + "\n\n" + aggregate_copy_check(section))
+        elif heading.startswith("## 11. Reading these numbers"):
+            out.append(STEP5_NOTE + section)
         else:
             out.append(section)
     return "".join(out)

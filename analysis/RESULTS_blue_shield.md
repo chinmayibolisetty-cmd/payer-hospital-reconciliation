@@ -134,6 +134,23 @@ Added after the tag (docs/decision_log.md, 2026-12-29), before any result was co
 
 S1 chance baseline (median pair, 200 shuffles): mean 11.2%, 95% range 7.5%–15.0%; S1 agreement above chance 21.8 points. S10 applies to Anthem only. Coverage counts in the table are cells (hospital x code).
 
+## Step 5: causes of mismatches (exploratory, post-tag)
+
+Possible benign causes of the mismatched pairs are in analysis/CAUSES_test_scores.md (aggregates; rules and
+labels in docs/decision_log.md, 2026-12-29). A cause is a possible explanation found in the two files, not a
+finding that either side is wrong.
+
+- **Rules v1** were pre-written causes that didn't fit the data. They are reported as such, not as a
+  performance comparison.
+- **Rules v2** were written on a hand-labeled dev half and frozen before being run on the test half.
+- **Single labeler:** one person labeled every pair, after seeing rules v2 on the dev half, so agreement shows
+  consistency with that person's judgement, not independent correctness. A second, blind labeler is labeling
+  20 test pairs; Cohen's kappa is pending.
+- **Known limit of rules v2:** an insurer amount repeated on fewer than 5 codes at one NPI is not recognized as
+  a non-price amount.
+- **Out-of-sample test** (pre-registered 2026-12-29): frozen rules v2 applied unchanged to each other insurer
+  that passes the gate, with a fresh blind-labeled sample.
+
 ## 11. Reading these numbers (PLAN.md sections 9 and 11)
 
 - A negotiated rate is not a patient's cost.
