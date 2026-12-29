@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ingest"))
-from network_extract import choose_parts, dedupe_rates, screen_part  # noqa: E402
+from network_extract import choose_parts, dedupe_rates, largest_network, network_product, screen_part  # noqa: E402
 
 KEPT = {"1111111111": "050001", "2222222222": "050002"}
 
@@ -64,3 +64,29 @@ def test_identical_rates_across_parts_are_kept_once() -> None:
                           row | {"negotiated_rate": 31000.0, "provider_group_id": "3", "source_file": "p2"}])
     out = dedupe_rates(frame)
     assert out["negotiated_rate"].tolist() == [30000.0, 31000.0]
+
+
+def test_part_with_unreadable_remote_references_counts_as_matching() -> None:
+    screen = screen_frame().assign(remote_references=[0, 0, 0, 2, 0])  # d: no NPI found, but remote refs
+    selected, report = choose_parts(screen, cap_bytes=1000)
+    assert "d" in set(selected["source"]) and report["remote_reference_parts"] == 1
+    # d ranks by the NPIs pass 1 found (0), so it is the first left out under a tight cap.
+    _, tight = choose_parts(screen, cap_bytes=150)
+    assert tight["parts_left_out"] == ["e", "d"]
+
+
+def test_largest_network_of_a_product_by_total_size() -> None:
+    parts = pd.DataFrame({
+        "network_label": ["HMO A", "HMO A", "HMO B", "PPO A"],
+        "product": ["HMO", "HMO", "HMO", "PPO"],
+        "size_bytes": [40, 40, 70, 500],
+    })
+    assert largest_network(parts, "HMO") == {"network": "HMO A", "parts": 2, "bytes": 80}
+    assert largest_network(parts, "EPO")["network"] is None
+
+
+def test_aetna_network_product() -> None:
+    assert network_product("AHF HMO") == "HMO"
+    assert network_product("AHF PPO") == "PPO"
+    assert network_product("AHF OA MC") == "OAP"
+    assert network_product("Aetna Open Access Managed Choice") == "OAP"

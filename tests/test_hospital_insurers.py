@@ -79,3 +79,39 @@ def test_is_mcs(text: str, mcs: bool) -> None:
     """MCS lines are 'unclear' (S2 only); non-MCS lines are not."""
     from hospital_insurers import is_mcs
     assert is_mcs(text) is mcs
+
+
+from hospital_insurers import leading_product, product_counts, product_of  # noqa: E402
+
+ANTHEM, UHC = "Anthem Blue Cross (Elevance)", "UnitedHealthcare"
+
+
+@pytest.mark.parametrize("text,parent,product", [
+    ("united united commercial|hmo", UHC, "HMO"),
+    ("united united commercial|options ppo", UHC, "PPO"),
+    ("health net health net commercial|eppo", "Health Net (Centene)", "EPO"),
+    ("aetna aetna hmoposppo", "Aetna (CVS Health)", "combined"),
+    ("cigna cigna oa/oap hmo/pos", "Cigna", "combined"),
+    ("cigna healthcare cigna open access plus", "Cigna", "open access"),
+    ("aetna aetna all commercial plans", "Aetna (CVS Health)", "combined"),
+    ("united united commercial|all other plans", UHC, "combined"),
+    ("cigna cigna commercial|localplus", "Cigna", "unclear"),
+    ("blue cross blue cross [220] blue cross ppo mcs", ANTHEM, "unclear"),
+    ("blue cross blue cross [220] blue cross ppo non-mcs", ANTHEM, "PPO"),
+])
+def test_product_of(text: str, parent: str, product: str) -> None:
+    assert product_of(text, parent) == product
+
+
+def test_product_counts_and_leading_product() -> None:
+    frame = pd.DataFrame({
+        "ccn": ["050001", "050001", "050002", "050002", "050003", "050003"],
+        "code": ["470", "470", "470", "807", "470", "807"],
+        "parent": [UHC] * 5 + ["Kaiser Foundation Health Plan"],
+        "segment": ["commercial"] * 6,
+        "name": ["uhc hmo", "uhc ppo", "uhc hmo", "uhc all commercial plans", "uhc ppo", "kaiser hmo"],
+    })
+    counts = product_counts(frame)
+    cells = counts.set_index("product")["cells"].to_dict()
+    assert cells == {"HMO": 2, "PPO": 2, "combined": 1}  # Kaiser left out
+    assert leading_product(counts, UHC) == "PPO"  # tie on cells goes to PPO

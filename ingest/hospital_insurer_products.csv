@@ -1,0 +1,35 @@
+parent,product,hospitals,cells,rows
+Aetna (CVS Health),EPO,2,10,31
+Aetna (CVS Health),HMO,40,243,469
+Aetna (CVS Health),POS,1,1,1
+Aetna (CVS Health),PPO,35,214,334
+Aetna (CVS Health),combined,76,523,1550
+Aetna (CVS Health),unclear,38,265,800
+Anthem Blue Cross (Elevance),EPO,6,38,41
+Anthem Blue Cross (Elevance),HMO,26,158,514
+Anthem Blue Cross (Elevance),PPO,14,71,178
+Anthem Blue Cross (Elevance),combined,69,466,1021
+Anthem Blue Cross (Elevance),unclear,87,650,2814
+Blue Shield of California,EPO,1,3,30
+Blue Shield of California,HMO,29,182,398
+Blue Shield of California,POS,1,3,30
+Blue Shield of California,PPO,26,161,354
+Blue Shield of California,combined,72,461,809
+Blue Shield of California,unclear,50,319,1852
+Cigna,HMO,27,192,462
+Cigna,POS,1,7,51
+Cigna,PPO,43,262,438
+Cigna,combined,72,384,1129
+Cigna,open access,1,2,2
+Cigna,unclear,34,164,393
+Health Net (Centene),EPO,11,31,31
+Health Net (Centene),HMO,16,109,224
+Health Net (Centene),POS,1,4,7
+Health Net (Centene),PPO,28,169,205
+Health Net (Centene),combined,56,292,671
+Health Net (Centene),unclear,73,411,774
+UnitedHealthcare,EPO,1,2,5
+UnitedHealthcare,HMO,95,769,1728
+UnitedHealthcare,PPO,46,288,548
+UnitedHealthcare,combined,83,651,1222
+UnitedHealthcare,unclear,57,397,1937

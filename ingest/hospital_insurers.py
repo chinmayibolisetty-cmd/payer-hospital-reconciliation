@@ -21,6 +21,10 @@ sys.path.insert(0, str(ROOT / "ingest"))
 from hospital_bsc import BLUE_SHIELD, GOVERNMENT, INDIVIDUAL, OTHER_BLUES, connect, label_text  # noqa: E402
 
 RANKING_FILE = ROOT / "ingest" / "hospital_insurer_ranking.csv"
+PRODUCTS_FILE = ROOT / "ingest" / "hospital_insurer_products.csv"
+# Insurers analysed (PLAN.md section 4A); Kaiser is excluded.
+ANALYSED = ["UnitedHealthcare", "Anthem Blue Cross (Elevance)", "Aetna (CVS Health)",
+            "Blue Shield of California", "Health Net (Centene)", "Cigna"]
 
 # Out-of-state Blue plans reached through BlueCard: "blue cross - vt", "bcbs", "blue cross blue shield".
 # They are not Anthem Blue Cross of California and publish no California network file of their own.
@@ -91,6 +95,56 @@ def anthem_by_bare_blue_cross(text: str) -> bool:
     return parent_of(text) == "Anthem Blue Cross (Elevance)" and not ANTHEM_NAMED.search(text)
 
 
+# Product words in hospital payer/plan labels, for every insurer (PLAN.md section 4A). Generic
+# words only: brand names (Vivity, LocalPlus, Navigate, Trio) and "gatekeeper" are not read as a
+# product, because what they map to differs by insurer and year. "eppo" is EPO, as for Blue Shield.
+PRODUCT_WORDS: dict[str, re.Pattern[str]] = {
+    "HMO": re.compile(r"\bhmo"),
+    "PPO": re.compile(r"(?<!e)ppo|preferred provider"),
+    "EPO": re.compile(r"\bepo|eppo|exclusive provider"),
+    "POS": re.compile(r"\bpos\b|hmo ?pos|point of service"),
+    "open access": re.compile(r"open access|\boap?\b|managed choice|\boamc\b"),
+}
+# Labels covering every product, or every product not listed on another line ("all other plans").
+ALL_PRODUCTS = re.compile(r"\ball (other )?(commercial )?(plans|products|payers)|all other commercial|all payer")
+# Products that can choose a network (combined and unclear cannot), in tie order: PPO first, as the
+# earlier "PPO, then HMO" rule had it.
+NETWORK_PRODUCTS = ["PPO", "HMO", "EPO", "POS", "open access"]
+
+
+def product_of(text: str, parent: str) -> str:
+    """Product of a commercial hospital row: one product word, 'combined' or 'unclear'.
+
+    Exactly one product word -> that product. Several product words, or a label covering all
+    (other) plans -> combined. No product word -> unclear. Anthem MCS rows are unclear by decision.
+    """
+    if parent == "Anthem Blue Cross (Elevance)" and is_mcs(text):
+        return "unclear"
+    found = [name for name, pattern in PRODUCT_WORDS.items() if pattern.search(text)]
+    if len(found) == 1:
+        return found[0]
+    if found or ALL_PRODUCTS.search(text):
+        return "combined"
+    return "unclear"
+
+
+def product_counts(frame: pd.DataFrame) -> pd.DataFrame:
+    """Hospitals, cells and rows per insurer and product, commercial rows of analysed insurers only."""
+    comm = frame[(frame["segment"] == "commercial") & frame["parent"].isin(ANALYSED)]
+    comm = comm.assign(product=[product_of(t, p) for t, p in zip(comm["name"], comm["parent"])],
+                       cell=comm["ccn"] + "|" + comm["code"])
+    return (comm.groupby(["parent", "product"])
+            .agg(hospitals=("ccn", "nunique"), cells=("cell", "nunique"), rows=("ccn", "size"))
+            .reset_index())
+
+
+def leading_product(counts: pd.DataFrame, parent: str) -> str:
+    """Network product with the most hospital-side cells for one insurer (ties: PPO, HMO, EPO, POS, open access)."""
+    table = counts[(counts["parent"] == parent) & counts["product"].isin(NETWORK_PRODUCTS)].copy()
+    table["order"] = table["product"].map(NETWORK_PRODUCTS.index)
+    return table.sort_values(["cells", "order"], ascending=[False, True])["product"].iloc[0]
+
+
 def segment_of(text: str, line_of_business: str | None) -> str:
     """Market segment: commercial, Medicare, Medi-Cal, exchange/individual or other.
 
@@ -153,6 +207,12 @@ def main() -> None:
     print(f"\nAnthem commercial rows relying on the bare-'Blue Cross' rule: {len(bare)} of {len(anthem)} "
           f"({len(bare) / len(anthem):.1%}); hospitals {bare['ccn'].nunique()}, cells "
           f"{(bare['ccn'] + '|' + bare['code']).nunique()}")
+    products = product_counts(frame)
+    products.to_csv(PRODUCTS_FILE, index=False)
+    print("\ncommercial cells by product:\n" + products.pivot_table(index="parent", columns="product", values="cells",
+                                                                   fill_value=0).astype(int).to_string())
+    for parent in ANALYSED:
+        print(f"leading product, {parent}: {leading_product(products, parent)}")
     unnamed = frame[(frame["parent"] == "other / unnamed") & (frame["segment"] == "commercial")]
     print("\nlargest unnamed commercial names (hospitals):\n"
           + unnamed.groupby("name")["ccn"].nunique().sort_values(ascending=False).head(15).to_string())
