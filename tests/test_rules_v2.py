@@ -40,3 +40,13 @@ def test_without_cells_removes_both_sides() -> None:
     i = pd.DataFrame({"ccn": ["1", "1"], "code": ["a", "b"]})
     h2, i2, rt = r2.without_cells(h, i, {("1", "a"), ("2", "c")}, {("1", "a")})
     assert h2["code"].tolist() == ["b"] and i2["code"].tolist() == ["b"] and rt == {("2", "c")}
+
+
+def test_line_outliers_low_and_high_need_three_codes_each() -> None:
+    base = {"ccn": "050001", "price_list_id": "p", "payer_name_raw": "X", "plan_name": "Y",
+            "service_setting_median": 1000.0}
+    amounts = {"a": 10.0, "b": 20.0, "c": 30.0, "d": 900.0, "e": 25000.0, "f": 30000.0}
+    rows = pd.DataFrame([base | {"code": c, "negotiated_dollar": v, "price_row_id": c} for c, v in amounts.items()])
+    assert r2.line_outliers(rows) == {"a", "b", "c"}  # 3 low codes; only 2 high codes
+    rows.loc[3, "negotiated_dollar"] = 21000.0
+    assert r2.line_outliers(rows) == {"a", "b", "c", "d", "e", "f"}

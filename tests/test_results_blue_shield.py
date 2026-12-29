@@ -101,3 +101,17 @@ def test_copy_check_counts_identical_values_and_other_payers() -> None:
     assert row["codes with a Blue Shield rate"] == 2 and row["codes identical to a 1344 rate"] == 1
     assert row["of those, same value posted for another payer"] == 1
     assert row["their parent companies"] == "Aetna (CVS Health)"  # Cigna's 50 is not an identical 1344 value
+
+
+def test_public_version_withholds_named_sections_and_check_finds_names() -> None:
+    import results_blue_shield as rb
+    text = ("# R\n\n## 5. By service group\n\nok\n\n## 6. By hospital system (descriptive, not a ranking)\n\n"
+            "| Acme Health | 3 |\n\n### Exploratory, not pre-registered: without Acme, x\n\n**Primary agreement "
+            "without Providence**\n\n| ccn | a | b | c | d | e |\n|---|---|---|---|---|---|\n| 050001 | 7 | 2 | 1 | 3 | X |\n"
+            "| 050002 | 5 | 0 | 0 | 0 |  |\n\n## 10. Sensitivity\n\nok\n")
+    text = text.replace("without Acme, x", "without Providence, and a copy check")
+    public = rb.public_version(text)
+    assert "Acme Health" not in public and "050001" not in public and "Providence" not in public
+    assert "2 hospital x code cells" in public and "## 10. Sensitivity" in public
+    assert rb.check_public(public, ["Acme Health", "Providence"]) == []
+    assert rb.check_public(text, ["Acme Health"]) == ["Acme Health", "050001", "050002"]

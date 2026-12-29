@@ -27,7 +27,7 @@ import tic_extract as te  # noqa: E402
 HOST = "https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA"
 OUT_DIR = ROOT / "data" / "interim" / "tic" / "bsc_1344_monthly"
 MONTHS = [f"2026-{m:02d}-01" for m in range(1, 12)]
-WORKERS = 3  # parallel months; each streams one file
+WORKERS = 1  # one month at a time (my decision 2026-12-29: resource safety)
 
 
 def toc_url(date: str) -> str:

@@ -55,27 +55,7 @@ Cells in all: 929. "Hospital only" and "insurer only" are cells with a qualifyin
 
 ## 6. By hospital system (descriptive, not a ranking)
 
-This view is descriptive, not a ranking: it shows where the two disclosures agree, not which system prices better or worse, and it does not say either party is wrong. Systems are listed by name. Intervals resample the system's hospitals and are given only for systems with 5 or more hospitals in the pairs (post-tag deviation); every system here has fewer than 50 pairs unless shown otherwise.
-
-| system | n pairs | hospitals | exact | close | different | very different | exact + close | 95% CI | flag |
-|---|---|---|---|---|---|---|---|---|---|
-| AHMC HEALTHCARE INC | 32 | 5 | 0.0% | 90.6% | 9.4% | 0.0% | 90.6% | 75.0%–100.0% | small (n < 50) |
-| AHMC SETON MEDICAL CENTER | 6 | 1 | 0.0% | 100.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| CommonSpirit Health | 6 | 2 | 0.0% | 0.0% | 100.0% | 0.0% | 0.0% | – | small (n < 50) |
-| Eisenhower Health | 6 | 1 | 0.0% | 100.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| Emanate Health | 22 | 2 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% | – | small (n < 50) |
-| Hoag Memorial Hospital Presbyterian | 5 | 1 | 0.0% | 80.0% | 20.0% | 0.0% | 80.0% | – | small (n < 50) |
-| John Muir Health | 4 | 2 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% | – | small (n < 50) |
-| KPC HEALTHCARE INC | 4 | 2 | 100.0% | 0.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| MemorialCare Health System | 33 | 3 | 0.0% | 72.7% | 27.3% | 0.0% | 72.7% | – | small (n < 50) |
-| Pomona Valley Hospital Medical Center | 7 | 1 | 0.0% | 100.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| Prospect Medical Holdings | 8 | 2 | 0.0% | 0.0% | 0.0% | 100.0% | 0.0% | – | small (n < 50) |
-| Providence | 90 | 9 | 2.2% | 2.2% | 95.6% | 0.0% | 4.4% | 1.0%–8.3% |  |
-| Stanford Health Care | 9 | 1 | 0.0% | 100.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| University of California Health | 6 | 2 | 0.0% | 50.0% | 0.0% | 50.0% | 50.0% | – | small (n < 50) |
-| University of Southern California | 2 | 1 | 100.0% | 0.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| WATSONVILLE COMMUNITY HOSPITAL | 5 | 1 | 80.0% | 20.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
-| WHITTIER HOSPITAL MEDICAL CENTER | 9 | 1 | 0.0% | 100.0% | 0.0% | 0.0% | 100.0% | – | small (n < 50) |
+Withheld from the public repository until the notice period ends (decided 2026-12-29); kept in reports/private/RESULTS_blue_shield.md. Descriptive only, never a ranking.
 
 ## 7. Safety-net, rural and Kaiser hospitals (reported separately)
 
@@ -128,35 +108,11 @@ Added after the tag (docs/decision_log.md, 2026-12-29), before any result was co
 
 **Exploratory primary model (nonprofit vs. for-profit):** not estimable (did not converge with labs as their own group; did not converge with labs merged into imaging).
 
-### Exploratory, not pre-registered: without Providence, and a copy check (post-tag; docs/decision_log.md, 2026-12-29)
+### Exploratory, not pre-registered: agreement without one system, and a copy check (post-tag; docs/decision_log.md, 2026-12-29)
 
-**Primary agreement without Providence** (all 16 Providence hospitals in the 200-hospital sample removed from both sides; 9 of them had scored pairs). Not part of the headline.
+**Agreement without one system:** Withheld from the public repository until the notice period ends (decided 2026-12-29); kept in reports/private/RESULTS_blue_shield.md.
 
-| Measure | Value | 95% CI |
-|---|---|---|
-| Pairs scored | 164 (28 hospitals, 16 systems) |  |
-| Agreement (exact + close) | 65.9% | 40.4%–85.7% |
-| Chance baseline (200 shuffles, same rule, without Providence) | 15.5% | 95% range 9.1%–21.3% |
-| Agreement above chance | 50.4 points |  |
-
-| category | n | share | 95% CI |
-|---|---|---|---|
-| exact | 10 | 6.1% | 0.0%–18.5% |
-| close | 98 | 59.8% | 33.0%–78.9% |
-| different | 19 | 11.6% | 1.3%–22.2% |
-| very different | 37 | 22.6% | 2.2%–53.1% |
-
-**Copy check, S4 6-month group** (7 hospitals whose file is within 6 months of 2026-12-01; counts only). For each hospital: codes where its Blue Shield (primary-matched) rate equals a 1344 rate to the cent, and how many of those identical values the same file also posts for another payer. An identical value posted for several payers can be a shared fee schedule or a rate copied across payer lines; this check does not say which.
-
-| ccn | codes with a Blue Shield rate | codes identical to a 1344 rate | of those, same value posted for another payer | other payer names with an identical value | their parent companies |
-|---|---|---|---|---|---|
-| 050102 | 7 | 0 | 0 | 0 |  |
-| 050194 | 6 | 2 | 2 | 4 | UnitedHealthcare; other / unnamed |
-| 050226 | 6 | 0 | 0 | 0 |  |
-| 050231 | 9 | 0 | 0 | 0 |  |
-| 050238 | 3 | 2 | 0 | 0 |  |
-| 050746 | 10 | 2 | 0 | 0 |  |
-| 050747 | 10 | 2 | 0 | 0 |  |
+**Copy check, S4 6-month group** (7 hospitals; totals only): 8 hospital x code cells carry a Blue Shield rate identical to a 1344 rate to the cent, at 4 hospitals; for 2 of them, at 1 hospital(s), the same file posts the same value for another payer.
 
 ## 10. Sensitivity checks and replication (each reported separately, never pooled)
 

@@ -14,6 +14,7 @@ Usage:
 from __future__ import annotations
 
 import math
+import re
 import sys
 import warnings
 from collections.abc import Callable
@@ -30,6 +31,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # Untracked: the report names hospitals and systems with agreement figures. The tracked
 # analysis/RESULTS_blue_shield.md is the version pushed before the privacy rule (2026-12-29).
 OUT = ROOT / "reports" / "private" / "RESULTS_blue_shield.md"
+# Tracked, aggregate-only version (my decision 2026-12-29): no system or hospital names, no CCNs.
+PUBLIC_OUT = ROOT / "analysis" / "RESULTS_blue_shield.md"
+WITHHELD = ("Withheld from the public repository until the notice period ends (decided 2026-12-29); "
+            "kept in reports/private/RESULTS_blue_shield.md.")
 REPS = 2000  # PLAN.md 7.3 / decision 14: 2,000 replicates, percentile intervals
 SEED = rc.SEED  # the tagged fixed seed
 SMALL_GROUP = 50  # post-tag deviation (2026-12-29): flag groups with fewer than 50 scored pairs
@@ -456,6 +461,72 @@ def check_row(name: str, description: str, cells: pd.DataFrame, reps: int = REPS
             "flag": f"small (n < {SMALL_GROUP})" if len(both) < SMALL_GROUP else ""}
 
 
+def split_sections(text: str) -> list[str]:
+    """Markdown split before every heading line, headings kept with their bodies."""
+    parts, current = [], []
+    for line in text.splitlines(keepends=True):
+        if line.startswith("#") and current:
+            parts.append("".join(current))
+            current = []
+        current.append(line)
+    if current:
+        parts.append("".join(current))
+    return parts
+
+
+def aggregate_copy_check(section: str) -> str:
+    """The copy-check table reduced to totals across its hospitals."""
+    rows = [line for line in section.splitlines() if re.match(r"\| 05\d{4} \|", line)]
+    cells = [[c.strip() for c in line.strip("|").split("|")] for line in rows]
+    identical = sum(int(c[2]) for c in cells)
+    shared = sum(int(c[3]) for c in cells)
+    with_shared = sum(1 for c in cells if int(c[3]) > 0)
+    return (f"**Copy check, S4 6-month group** ({len(cells)} hospitals; totals only): {identical} hospital x code "
+            f"cells carry a Blue Shield rate identical to a 1344 rate to the cent, at "
+            f"{sum(1 for c in cells if int(c[2]) > 0)} hospitals; for {shared} of them, at {with_shared} hospital(s), "
+            "the same file posts the same value for another payer.\n\n")
+
+
+def public_version(text: str) -> str:
+    """RESULTS without system or hospital names: by-system section and named exploratory items withheld."""
+    out = []
+    for section in split_sections(text):
+        heading = section.splitlines()[0]
+        if heading.startswith("## 6. By hospital system"):
+            out.append(heading + "\n\n" + WITHHELD + " Descriptive only, never a ranking.\n\n")
+        elif "without Providence" in heading:
+            out.append("### Exploratory, not pre-registered: agreement without one system, and a copy check "
+                       "(post-tag; docs/decision_log.md, 2026-12-29)\n\n"
+                       "**Agreement without one system:** " + WITHHELD + "\n\n" + aggregate_copy_check(section))
+        else:
+            out.append(section)
+    return "".join(out)
+
+
+def named_entities() -> list[str]:
+    """Hospital and system names of the sample, for the public-file check."""
+    attributes = hospital_attributes()
+    names = set(attributes["hospital_name"].dropna()) | set(attributes["system_name"].dropna())
+    return sorted(n for n in names if len(n) > 4)
+
+
+def check_public(text: str, names: list[str]) -> list[str]:
+    """Names or CCNs left in a public text (empty list when clean)."""
+    upper = text.upper()
+    found = [n for n in names if n.upper() in upper]
+    found += sorted(set(re.findall(r"\b05\d{4}\b", text)))
+    return found
+
+
+def write_public(private: Path = OUT, public: Path = PUBLIC_OUT) -> None:
+    """Write the aggregate-only RESULTS; refuse if any name or CCN is left."""
+    text = public_version(private.read_text())
+    left = check_public(text, named_entities())
+    if left:
+        raise ValueError(f"public RESULTS would name {len(left)} hospitals, systems or CCNs; not written")
+    public.write_text(text)
+
+
 def main() -> None:
     """Compute every pre-registered Blue Shield result and write RESULTS_blue_shield.md."""
     out: list[str] = []
@@ -628,9 +699,14 @@ def main() -> None:
                "next to every share.\n3. File-age gap of a cell with rates from several price files: the mean gap "
                "across those files, for every pair rule.\n4. Exploratory primary model with ownership nonprofit vs. "
                "for-profit (labeled above, never in the headline).\n")
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text("\n".join(out))
+    write_public()
     print(f"wrote {OUT.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["public"]:
+        write_public()
+    else:
+        main()

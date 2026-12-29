@@ -26,6 +26,8 @@ Comparable-dollar, non-professional rows of the 200 hospitals' files.
 
 ## Candidates on the dev half of the gold set (71 mismatched pairs; the test half was not read)
 
+B v2b (your decision, 2026-12-29): amounts below 1/20 or above 20x the code's statewide median, flagged when 3 or more codes on the same payer line are on that side. B (v1 candidate, all amounts on the line low) is kept for comparison.
+
 | candidate | dev pairs | fires | share |
 |---|---|---|---|
 | A | 71 | 13 | 18.3% |
@@ -33,6 +35,8 @@ Comparable-dollar, non-professional rows of the 200 hospitals' files.
 | B low line | 71 | 0 | 0.0% |
 | B | 71 | 0 | 0.0% |
 | A or B | 71 | 13 | 18.3% |
+| B v2b | 71 | 4 | 5.6% |
+| A or B v2b | 71 | 17 | 23.9% |
 
 ## Exploratory: primary agreement without pairs carrying either pattern
 

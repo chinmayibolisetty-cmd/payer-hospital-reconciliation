@@ -136,6 +136,23 @@ def low_lines(frame: pd.DataFrame) -> set[tuple]:
     return set(hit.index)
 
 
+def line_outliers(frame: pd.DataFrame, fraction: float = MEDIAN_FRACTION,
+                  min_codes: int = MIN_LINE_CODES) -> set[str]:
+    """B v2b: price rows far from the code's statewide median, on lines where >= 3 codes are.
+
+    Low: below `fraction` x median; high: above median / `fraction` (20x). Each side is judged
+    on its own: a line needs 3 or more codes low (or high) before its low (or high) rows are flagged.
+    """
+    work = frame[frame["service_setting_median"].notna() & (frame["service_setting_median"] > 0)]
+    flagged: set[str] = set()
+    for side, test in (("low", work["negotiated_dollar"] < fraction * work["service_setting_median"]),
+                       ("high", work["negotiated_dollar"] > work["service_setting_median"] / fraction)):
+        hits = work[test]
+        codes = hits.groupby(LINE_KEYS)["code"].transform("nunique")
+        flagged |= set(hits.loc[codes >= min_codes, "price_row_id"])
+    return flagged
+
+
 # ---------------------------------------------------------------- pair flags
 
 def pair_flags(cells: pd.DataFrame, hospital: pd.DataFrame, insurer: pd.DataFrame,
@@ -143,6 +160,7 @@ def pair_flags(cells: pd.DataFrame, hospital: pd.DataFrame, insurer: pd.DataFram
     """A and B for every scored pair, from the rows behind its chosen H and I."""
     a_keys = insurer_flagged(insurer)
     lines = low_lines(full)
+    v2b = line_outliers(full)
     by_id = full.set_index("price_row_id")
     out = []
     for row in rb.scored(cells).itertuples(index=False):
@@ -154,9 +172,11 @@ def pair_flags(cells: pd.DataFrame, hospital: pd.DataFrame, insurer: pd.DataFram
         b_text = bool(len(behind)) and any(text_not_price(r) for _, r in behind.iterrows())
         b_line = any(tuple(r[k] for k in LINE_KEYS) in lines for _, r in behind.iterrows())
         out.append({"ccn": row.ccn, "code": row.code, "category": row.category, "system_name": row.system_name,
-                    "A": a, "B text": b_text, "B low line": b_line, "B": b_text or b_line})
+                    "A": a, "B text": b_text, "B low line": b_line, "B": b_text or b_line,
+                    "B v2b": any(i in v2b for i in ids)})
     flags = pd.DataFrame(out)
     flags["A or B"] = flags["A"] | flags["B"]
+    flags["A or B v2b"] = flags["A"] | flags["B v2b"]
     return flags
 
 
@@ -165,7 +185,7 @@ def dev_counts(flags: pd.DataFrame, gold: pd.DataFrame) -> pd.DataFrame:
     dev = gold.loc[gold["split"] == "dev", ["ccn", "code"]].astype(str)
     sub = flags.merge(dev, on=["ccn", "code"])
     return pd.DataFrame([{"candidate": c, "dev pairs": len(sub), "fires": int(sub[c].sum()),
-                          "share": rb.pct(sub[c].mean())} for c in ["A", "B text", "B low line", "B", "A or B"]])
+                          "share": rb.pct(sub[c].mean())} for c in ["A", "B text", "B low line", "B", "A or B", "B v2b", "A or B v2b"]])
 
 
 # ---------------------------------------------------------------- exploratory agreement
@@ -214,6 +234,9 @@ def main() -> None:
            "Comparable-dollar, non-professional rows of the 200 hospitals' files.\n",
            rb.md_table(pd.DataFrame(hosp_counts)) + "\n",
            "## Candidates on the dev half of the gold set (71 mismatched pairs; the test half was not read)\n",
+           "B v2b (your decision, 2026-12-29): amounts below 1/20 or above 20x the code's statewide median, "
+           "flagged when 3 or more codes on the same payer line are on that side. B (v1 candidate, all amounts "
+           "on the line low) is kept for comparison.\n",
            rb.md_table(dev) + "\n",
            "## Exploratory: primary agreement without pairs carrying either pattern\n",
            "Not the headline. Cells whose primary pair carries A or B are removed from both sides; the chance "

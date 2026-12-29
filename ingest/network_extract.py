@@ -328,7 +328,7 @@ def representatives(counts: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------- full run per insurer (resumable)
 
 TIC_DIR = ROOT / "data" / "interim" / "tic"
-RUN_WORKERS = 4  # parts streamed at once
+RUN_WORKERS = 1  # one part at a time (my decision 2026-12-29: resource safety on a small laptop)
 
 
 def kept_for(insurer: str) -> dict[str, str]:
