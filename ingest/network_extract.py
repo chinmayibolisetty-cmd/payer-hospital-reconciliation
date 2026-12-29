@@ -10,10 +10,12 @@ The representative is a network, which may be split over many files ("parts"). T
      hospitals left out;
   4. identical rate rows found in several parts are kept once before pairing.
 
-The network (decided 2026-12-21, replacing "largest PPO network, then HMO"): for each insurer,
-the product type with the most hospital-side commercial cells (ingest/hospital_insurers.py),
-then that product's largest California commercial network by total compressed size. Blue
-Shield stays 1344 PPO and Health Net stays "products combined" (its one California file).
+The networks (decided 2026-12-21, replacing "largest PPO network, then HMO"): for each insurer,
+the product type with the most hospital-side commercial cells (ingest/hospital_insurers.py);
+every California commercial network of that product is extracted, largest first, up to the
+cap, and rates are de-duplicated across networks. The replication is the largest network of
+the other of PPO and HMO and gets what is left of the cap. Blue Shield stays 1344 PPO and
+Health Net stays "products combined" (its one California file).
 
 Usage:
   python ingest/network_extract.py representatives
@@ -131,8 +133,33 @@ def candidate_parts(insurer: str) -> pd.DataFrame:
                              "product": [network_product(n) for n in inventory["network_name"]]})
     inventory = pd.read_parquet(INVENTORY_DIR / f"{insurer}.parquet")
     inventory = inventory[inventory["scope"].str.startswith("candidate")]
+    if insurer == "uhc":
+        inventory = inventory.assign(product=uhc_products(inventory))
+        inventory = inventory[inventory["product"] != "out"]
     return inventory[["request_url", "file_name", "size_bytes", "network_label", "product"]].rename(
         columns={"request_url": "source"})
+
+
+# UnitedHealthcare of California is UnitedHealthcare's California HMO licensee; its two TOCs
+# ("UnitedHealthcare of California", "UHC of California", whose 9,985 plan entries are all
+# "UHC-HMO-Gated-INN-Only") list only HMO plans, so every medical file in them is an HMO file
+# ("all CA HMO files", my decision 2026-12-21). Behavioral (OBH) and physical-therapy (OHPH,
+# OPH) vendor files are out, as other behavioral and non-medical files already are.
+UHC_HMO_ENTITIES = {"UnitedHealthcare of California", "UHC of California"}
+UHC_NOT_MEDICAL = re.compile(r"^(OBH|OHPH|OPH)\b|Optum-Physical-Health", re.I)
+
+
+def uhc_products(inventory: pd.DataFrame) -> list[str]:
+    """UnitedHealthcare product per file: HMO for the HMO licensee's files, 'out' for vendor files."""
+    products = []
+    for label, toc, product in zip(inventory["network_label"], inventory["toc_label"], inventory["product"]):
+        if UHC_NOT_MEDICAL.search(str(label)):
+            products.append("out")
+        elif toc in UHC_HMO_ENTITIES:
+            products.append("HMO")
+        else:
+            products.append(product)
+    return products
 
 
 def network_product(network: str | None) -> str:
@@ -147,15 +174,60 @@ def network_product(network: str | None) -> str:
 INVENTORY_PRODUCT = {"PPO": "PPO", "HMO": "HMO", "EPO": "EPO", "POS": "POS", "open access": "OAP"}
 
 
-def largest_network(parts: pd.DataFrame, product: str) -> dict[str, Any]:
-    """Largest network of one product by total compressed size (ties: network label), with its parts."""
+def product_networks(parts: pd.DataFrame, product: str) -> pd.DataFrame:
+    """Networks of one product, largest first by total compressed size (ties: network label)."""
     code = INVENTORY_PRODUCT[product]
-    sizes = (parts[parts["product"] == code].groupby("network_label")["size_bytes"]
-             .agg(["size", "sum"]).reset_index().sort_values(["sum", "network_label"], ascending=[False, True]))
-    if sizes.empty:
+    sizes = (parts[(parts["product"] == code) & parts["size_bytes"].notna()]
+             .groupby("network_label")["size_bytes"].agg(["size", "sum"]).reset_index()
+             .rename(columns={"network_label": "network", "size": "parts", "sum": "bytes"}))
+    return sizes.sort_values(["bytes", "network"], ascending=[False, True]).reset_index(drop=True)
+
+
+def largest_network(parts: pd.DataFrame, product: str) -> dict[str, Any]:
+    """Largest network of one product, with its parts and bytes."""
+    networks = product_networks(parts, product)
+    if networks.empty:
         return {"network": None, "parts": 0, "bytes": 0}
-    top = sizes.iloc[0]
-    return {"network": top["network_label"], "parts": int(top["size"]), "bytes": int(top["sum"])}
+    top = networks.iloc[0]
+    return {"network": top["network"], "parts": int(top["parts"]), "bytes": int(top["bytes"])}
+
+
+def expected_plan(primary: pd.DataFrame, replication: dict[str, Any] | None,
+                  cap_bytes: int = DOWNLOAD_CAP_BYTES) -> pd.DataFrame:
+    """Expected extraction if every part matched: primary networks largest first, then the replication.
+
+    A network is "full" if it fits in what is left of the cap, "partial" if it is cut, and
+    "left out" once the cap is used up. Pass 1 later removes parts without kept NPIs.
+    """
+    rows = [dict(role="primary", **r) for r in primary.to_dict("records")]
+    if replication and replication.get("network"):
+        rows.append(dict(role="replication", **replication))
+    left = cap_bytes
+    for row in rows:
+        row["extracted_bytes"] = min(row["bytes"], left)
+        row["status"] = "full" if row["bytes"] <= left else ("partial" if left > 0 else "left out")
+        left -= row["extracted_bytes"]
+    return pd.DataFrame(rows)
+
+
+def choose_across_networks(screens: list[pd.DataFrame], cap_bytes: int = DOWNLOAD_CAP_BYTES
+                           ) -> tuple[pd.DataFrame, list[dict]]:
+    """choose_parts on each network in turn (largest first, replication last) with what is left of the cap."""
+    left, selected, reports = cap_bytes, [], []
+    for screen in screens:
+        chosen, report = choose_parts(screen, left)
+        selected.append(chosen)
+        reports.append(report)
+        left -= report["selected_bytes"]
+    return pd.concat(selected, ignore_index=True), reports
+
+
+def pool_networks(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    """Rate rows of every extracted network of the primary product, identical rows kept once.
+
+    Pairs (and the chance baseline, which shuffles these same rows) may use any of them.
+    """
+    return dedupe_rates(pd.concat(frames, ignore_index=True))
 
 
 def network_parts(insurer: str, network: str) -> pd.DataFrame:
@@ -172,24 +244,31 @@ FIXED = {"blueshield": ("PPO", "1344 (Blue Shield PPO, already extracted)"),
          "healthnet": ("combined", "healthnet-ca (one file, all California group products)")}
 
 
+REPLICATION = {"PPO": "HMO", "HMO": "PPO"}
+
+
 def representatives(counts: pd.DataFrame) -> pd.DataFrame:
-    """Representative network per insurer: leading hospital-side product, then its largest network."""
+    """Expected extraction per insurer: every network of the leading product, then the replication."""
     from hospital_insurers import leading_product  # noqa: PLC0415 (keeps the screen command light)
 
-    rows = []
+    frames = []
     for parent, key in INSURER_KEYS.items():
         if key in FIXED:
             product, network = FIXED[key]
-            size = candidate_parts(key)["size_bytes"].sum() if key == "healthnet" else None
-            rows.append({"insurer": key, "product": product, "network": network, "parts": 1 if size else None,
-                         "bytes": size, "rule": "fixed"})
+            size = int(candidate_parts(key)["size_bytes"].sum()) if key == "healthnet" else 0
+            frames.append(pd.DataFrame([{"insurer": key, "role": "primary (fixed)", "product": product,
+                                         "network": network, "parts": 1 if size else 0, "bytes": size,
+                                         "extracted_bytes": size, "status": "full" if size else "done"}]))
             continue
+        parts = candidate_parts(key)
         product = leading_product(counts, parent)
-        rows.append({"insurer": key, "product": product, **largest_network(candidate_parts(key), product),
-                     "rule": "leading product"})
-    frame = pd.DataFrame(rows)
-    frame["under_cap"] = frame["bytes"].apply(lambda b: None if pd.isna(b) else b <= DOWNLOAD_CAP_BYTES)
-    return frame
+        replication = REPLICATION.get(product)
+        plan = expected_plan(product_networks(parts, product),
+                             largest_network(parts, replication) if replication else None)
+        plan["product"] = [product if role == "primary" else replication for role in plan["role"]]
+        frames.append(plan.assign(insurer=key))
+    columns = ["insurer", "role", "product", "network", "parts", "bytes", "extracted_bytes", "status"]
+    return pd.concat(frames, ignore_index=True)[columns]
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -202,7 +281,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.command == "representatives":
         counts = pd.read_csv(ROOT / "ingest" / "hospital_insurer_products.csv")
-        print(representatives(counts).to_string(index=False))
+        table = representatives(counts)
+        table["GB"] = (table["bytes"] / 1e9).round(3)
+        table["extracted GB"] = (table["extracted_bytes"] / 1e9).round(3)
+        print(table.drop(columns=["bytes", "extracted_bytes"]).to_string(index=False))
         return
     if not (args.insurer and args.network):
         parser.error("screen needs --insurer and --network")

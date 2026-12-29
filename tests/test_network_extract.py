@@ -8,7 +8,9 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ingest"))
-from network_extract import choose_parts, dedupe_rates, largest_network, network_product, screen_part  # noqa: E402
+from network_extract import (choose_across_networks, choose_parts, dedupe_rates, expected_plan,  # noqa: E402
+                             largest_network, network_product, pool_networks, product_networks,
+                             screen_part, uhc_products)
 
 KEPT = {"1111111111": "050001", "2222222222": "050002"}
 
@@ -90,3 +92,44 @@ def test_aetna_network_product() -> None:
     assert network_product("AHF PPO") == "PPO"
     assert network_product("AHF OA MC") == "OAP"
     assert network_product("Aetna Open Access Managed Choice") == "OAP"
+
+
+def test_every_network_of_the_product_largest_first_then_replication_gets_the_rest() -> None:
+    parts = pd.DataFrame({
+        "network_label": ["HMO A", "HMO A", "HMO B", "PPO A"],
+        "product": ["HMO", "HMO", "HMO", "PPO"],
+        "size_bytes": [40, 40, 70, 500],
+    })
+    networks = product_networks(parts, "HMO")
+    assert networks["network"].tolist() == ["HMO A", "HMO B"]  # 80 before 70
+    plan = expected_plan(networks, largest_network(parts, "PPO"), cap_bytes=200)
+    assert plan["status"].tolist() == ["full", "full", "partial"]
+    assert plan["extracted_bytes"].tolist() == [80, 70, 50]
+    assert expected_plan(networks, None, cap_bytes=100)["status"].tolist() == ["full", "partial"]
+    assert expected_plan(networks, None, cap_bytes=80)["status"].tolist() == ["full", "left out"]
+
+
+def test_choose_across_networks_passes_the_remaining_cap_on() -> None:
+    first = screen_frame()  # matching parts a, b, c, e = 160 bytes
+    second = pd.DataFrame({"source": ["x", "y"], "size_bytes": [30, 20], "matched_npis": [3, 2],
+                           "hospitals": ["050006", "050007"]})
+    selected, reports = choose_across_networks([first, second], cap_bytes=190)
+    assert reports[0]["status"] == "full coverage" and reports[0]["selected_bytes"] == 160
+    assert reports[1]["status"] == "partial coverage" and selected["source"].tolist()[-1] == "x"
+    assert reports[1]["hospitals_left_out"] == ["050007"]
+
+
+def test_rates_pooled_across_networks_are_kept_once() -> None:
+    row = {"ccn": "050001", "npi": "1", "tin": "1", "billing_code": "470", "negotiated_rate": 100.0}
+    pooled = pool_networks([pd.DataFrame([row, row | {"billing_code": "807"}]), pd.DataFrame([row])])
+    assert len(pooled) == 2
+
+
+def test_uhc_hmo_licensee_files_are_hmo_and_vendor_files_out() -> None:
+    inventory = pd.DataFrame({
+        "network_label": ["Choice-Plus", "SignatureValue-Harmony", "OBH-California", "OHPH-ST", "PPO-00"],
+        "toc_label": ["UHC of California", "UnitedHealthcare of California", "UnitedHealthcare of California",
+                      "UHC of California", "UnitedHealthcare Benefits Plan of California"],
+        "product": ["unclear", "unclear", "unclear", "unclear", "PPO"],
+    })
+    assert uhc_products(inventory) == ["HMO", "HMO", "out", "out", "PPO"]
