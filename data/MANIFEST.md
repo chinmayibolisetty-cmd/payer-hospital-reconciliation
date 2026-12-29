@@ -126,3 +126,25 @@ Streamed from the insurers' servers and filtered while reading; the source files
 | data/interim/tic/kaiser_replication.parquet | 2026-12-01_KPIC_NC-COMMERCIAL_in-network-rates.zip | 2026-12-01 | 7786 | 704bb0089f377c8f07392fa9402202b7391949fdd6e142640b1476bf0d70cd49 |
 
 <!-- other-insurers:end -->
+
+<!-- bsc-monthly:start -->
+
+## Blue Shield 1344, earlier 2026 months (timing step 2; `python ingest/bsc_monthly.py`)
+
+Each month's TOC was streamed to confirm it lists a 1344 file; that file was streamed and filtered, never saved. Jan–Apr files were last modified 2026-05-14 on Blue Shield's host (likely regenerated).
+
+| File | Source (from the month's TOC) | Rows | SHA-256 |
+|---|---|---|---|
+| data/interim/tic/bsc_1344_monthly/2026-01-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-01-01/inNetworkRates/2026-01-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 3475 | e07b2ae1a440537b3f6e54d430583bee177c35fadc31436a17bd5ce5e5ee537c |
+| data/interim/tic/bsc_1344_monthly/2026-02-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-02-01/inNetworkRates/2026-02-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 3475 | 937e5c876cbc5e049822fb9f7bc74edd6c457ef9d9197f3e6de05e9927644b7a |
+| data/interim/tic/bsc_1344_monthly/2026-03-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-03-01/inNetworkRates/2026-03-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 1359 | 377c2628b3b790323d758b743ebfb2426e9991473139ab52c7711053dc8e45d1 |
+| data/interim/tic/bsc_1344_monthly/2026-04-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-04-01/inNetworkRates/2026-04-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 1391 | 694a02b2e31178f86d13945d24d023e4196b0ebba8ba1900aca166605a2c3da7 |
+| data/interim/tic/bsc_1344_monthly/2026-05-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-05-01/inNetworkRates/2026-05-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 4085 | 881c7841328ff9c76ec7042b7346ed24e29df4f8ec9d0fc3bdf31a17706d275e |
+| data/interim/tic/bsc_1344_monthly/2026-06-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-06-01/inNetworkRates/2026-06-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 2962 | 1f381fb85a18271d4c50801cb7b2963801b69db9bd56859eb8850bc4251c0e62 |
+| data/interim/tic/bsc_1344_monthly/2026-07-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-07-01/inNetworkRates/2026-07-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 4119 | 66ef157d09f9793c1180adbbb370288bdf7375fc78a1261e03f2c334482f76d5 |
+| data/interim/tic/bsc_1344_monthly/2026-08-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-08-01/inNetworkRates/2026-08-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 3262 | fb21e0296ae6a37b33d1700d3fcb079719d599b1b731aa27af564945165ff997 |
+| data/interim/tic/bsc_1344_monthly/2026-09-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-09-01/inNetworkRates/2026-09-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 3294 | 88cddc9b8cd9f7e840630e364c3e5d4bdddcef39f51f12f55905758600aed32b |
+| data/interim/tic/bsc_1344_monthly/2026-10-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-10-01/inNetworkRates/2026-10-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 3306 | 48e1c98bbecbf9fbdaad41e49dfa3e91576293e653788def42a04e4363ce3fe3 |
+| data/interim/tic/bsc_1344_monthly/2026-11-01_1344.parquet | https://mrf.healthsparq.com/bsca-egress.nophi.kyruushsq.com/prd/mrf/BSCA_I/BSCA/2026-11-01/inNetworkRates/2026-11-01_1344-Blue-Shield-Bronze-60-HDHP-PPO-7500-0-Child-Dental-Alt_Blue-Shield-of-California.json.gz | 3255 | 0d88a67b021bac64c18c6b72f2495d6d4d03aa8c1b9c05cf4bc23df65c1337e0 |
+
+<!-- bsc-monthly:end -->
