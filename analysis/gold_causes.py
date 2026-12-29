@@ -30,7 +30,8 @@ import hospital_bsc as hb  # noqa: E402
 import reconcile as rc  # noqa: E402
 import results_blue_shield as rb  # noqa: E402
 
-OUT = ROOT / "analysis" / "gold_causes.csv"
+PRIVATE = ROOT / "reports" / "private"  # untracked: names hospitals with mismatch details
+OUT = PRIVATE / "gold_causes.csv"
 SPLIT_SEED = 20261229  # fixed before the split was drawn (docs/decision_log.md, 2026-12-29)
 
 HOSPITAL_FIELDS = ["payer_name", "payer_name_raw", "plan_name", "line_of_business", "methodology", "rate_basis",

@@ -12,12 +12,13 @@ Folders marked (planned) do not exist yet.
 - `ingest/npi_suggestions.csv`, `ingest/npi_decisions.csv` suggested and final decisions on NPIs sent to manual review; decisions are made only in `npi_decisions.csv`
 - `data/MANIFEST.md` source, date, row count and SHA-256 of every data file used
 - `dbt/` (planned) models: staging -> intermediate -> marts
-- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` and `s8b_multi_site_npis.csv` (NPIs excluded in S8, exact addresses, and S8b, within 100 house numbers), `crosschecks.py` (Cross-check A, NPI enrollment; Cross-check B, TIN vs. EIN), `results_blue_shield.py` and `RESULTS_blue_shield.md` (Blue Shield results under the tagged plan), `causes_blue_shield.py`, `CAUSES_blue_shield.md` and `causes_blue_shield_pairs.csv` (Step 5 rule-based causes for Blue Shield mismatches; the CSV holds keys, categories and flags, no rates), `gates_insurers.py` and `GATES_insurers.md` (inclusion gate per other insurer, counts only), `gold_causes.py` and `gold_causes.csv` (Step 5 gold set: the 142 Blue Shield mismatched pairs with both rates and full fields, dev/test split; `true_cause` and `note` filled in by me)
+- `analysis/` `PLAN.md` (pre-registration, draft until tagged), then statistics and results; `reconcile.py` (pairs, categories, dry runs) and `handcheck_keys.csv` (current 50-pair hand check, matching keys only, filled in by me), `handcheck_round1.csv` and `handcheck_round2.csv` (rounds with my results), `s8_multi_site_npis.csv` and `s8b_multi_site_npis.csv` (NPIs excluded in S8, exact addresses, and S8b, within 100 house numbers), `crosschecks.py` (Cross-check A, NPI enrollment; Cross-check B, TIN vs. EIN), `results_blue_shield.py` and `RESULTS_blue_shield.md` (Blue Shield results under the tagged plan; the script now writes to reports/private/, the tracked file is the version pushed before the privacy rule), `causes_blue_shield.py`, `CAUSES_blue_shield.md` and `causes_blue_shield_pairs.csv` (Step 5 rule-based causes; same: new output to reports/private/), `gates_insurers.py` and `GATES_insurers.md` (inclusion gate per other insurer, counts only), `gold_causes.py` (Step 5 gold set builder; writes reports/private/gold_causes.csv, `true_cause` and `note` filled in by me)
 - `ingest/bsc_plan_mapping_proposed.csv` hospital-side Blue Shield payer/plan names with row counts and proposed product type, written by `ingest/hospital_bsc.py`
 - `ingest/hospital_insurer_ranking.csv` hospital-side counts by insurer parent and segment, written by `ingest/hospital_insurers.py`
 - `ingest/hospital_insurer_products.csv` hospital-side commercial counts by insurer and product type, written by `ingest/hospital_insurers.py`; it picks each insurer's representative product (`python ingest/network_extract.py representatives`)
 - `ingest/npi_enrollment_review.csv` kept NPIs enrolled with CMS under a different CCN (Cross-check A); decisions are made in its `my_decision` column
 - `ingest/disk_guard.py` pauses a running extraction while free disk is under 1 GB
+- `reports/private/` (untracked) every file that names hospitals or systems with mismatch details: gold set, per-hospital and per-system tables, CAUSES_*, full RESULTS
 - `tests/` pytest
 - `docs/guide.md` the build guide (Markdown export); reference for the plan
 - `docs/decision_log.md` one line per session: what Claude suggested vs. what I chose
@@ -36,6 +37,10 @@ Folders marked (planned) do not exist yet.
 - Before installing a new package, ask me first and add it to `requirements.txt`.
 - The Python environment lives under `~/venvs/`, outside the project.
 - Show me each command before running anything that deletes files or uses the network.
+
+## Privacy until the notice period ends (my decision, 2026-12-29)
+- Files naming hospitals or systems with mismatch details go only to `reports/private/` (gitignored). Push aggregate results only until the two-week notice period is complete.
+- Do not rewrite git history; already-pushed files that name hospitals are listed in `docs/decision_log.md` for my decision.
 
 ## Decision log
 - Add one line to `docs/decision_log.md` per work session: date, task, what Claude suggested, what I chose and why.

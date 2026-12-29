@@ -27,7 +27,9 @@ import crosschecks as cc  # noqa: E402
 import reconcile as rc  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "analysis" / "RESULTS_blue_shield.md"
+# Untracked: the report names hospitals and systems with agreement figures. The tracked
+# analysis/RESULTS_blue_shield.md is the version pushed before the privacy rule (2026-12-29).
+OUT = ROOT / "reports" / "private" / "RESULTS_blue_shield.md"
 REPS = 2000  # PLAN.md 7.3 / decision 14: 2,000 replicates, percentile intervals
 SEED = rc.SEED  # the tagged fixed seed
 SMALL_GROUP = 50  # post-tag deviation (2026-12-29): flag groups with fewer than 50 scored pairs

@@ -19,7 +19,8 @@ import reconcile as rc  # noqa: E402
 import results_blue_shield as rb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "analysis" / "CAUSES_blue_shield.md"
+PRIVATE = ROOT / "reports" / "private"  # untracked: names hospitals with mismatch details
+OUT = PRIVATE / "CAUSES_blue_shield.md"
 MISMATCH = ["different", "very different"]
 # Guide Step 5 order; the first flag that fires is the cause.
 ORDER = ["rate type", "professional vs. facility", "plan or network", "timing", "units or bundling",
@@ -221,7 +222,7 @@ def main() -> None:
                f"- Units or bundling: H/I or I/H within {UNIT_TOLERANCE:.0%} of a whole number from 2 to 10.\n"
                "- Hospital data issue: the hospital pipeline's outlier, under-$1 or duplicate flags.\n")
     OUT.write_text("\n".join(out))
-    classified.to_csv(ROOT / "analysis" / "causes_blue_shield_pairs.csv", index=False)
+    classified.to_csv(PRIVATE / "causes_blue_shield_pairs.csv", index=False)
     print(f"wrote {OUT.relative_to(ROOT)}")
 
 
