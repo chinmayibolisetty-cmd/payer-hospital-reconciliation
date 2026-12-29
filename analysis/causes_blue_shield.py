@@ -150,7 +150,24 @@ def main() -> None:
     classified = classify_mismatches(cells, hospital, insurer_cell_facts())
     zombies = zombie_cells(cells)
     rate_type = int((cells["category"] == "rate-type mismatch").sum())
+    n = len(classified)
+    plan_any = int(classified["plan or network"].sum())
+    date_any = int(classified["timing: file date"].sum())
+    escalator_any = int(classified["timing: system escalator"].sum())
     out = ["# Blue Shield of California: causes of disagreement (Step 5, rule-based)\n",
+           "## Rules v1 (as written before running)\n",
+           "Everything below is rules v1, run unchanged as fixed in docs/decision_log.md before any cause was "
+           "counted. Its limits, seen after running (2026-12-29):\n",
+           f"- **Plan or network** fires on {plan_any} of {n} mismatched pairs because the hospital row is labeled "
+           "\"PPO/EPO\". That contradicts the primary match, which already counts PPO/EPO rows as the 1344 PPO "
+           "network (Blue Shield's EPO uses its Full PPO Network, PLAN.md section 4). So this flag does not show "
+           "a plan difference; it shows a label the match accepted.\n",
+           f"- **Timing, file-date test** fires on {date_any} of {n} pairs: most hospital files are more than 6 "
+           "months from the insurer file, so the test does not separate pairs.\n",
+           f"- **Timing, annual-increase test** fires on {escalator_any} of {n} pairs.\n",
+           "- So timing is **not supported yet** as a cause: the only test that fires fires on everything. "
+           "\"True conflict\" is 0 by construction, because every pair carries the file-date flag. A timing test "
+           "that re-pairs hospital rates with earlier insurer files is designed in docs/decision_log.md.\n",
            "Rules fixed in docs/decision_log.md (2026-12-29) before any cause was counted. A cause is a possible "
            "benign explanation found in the fields of the two files, not a finding that either side is wrong. "
            "\"True conflict\" means none of the rules applies: same rate type, PPO product, hospital file within 6 "

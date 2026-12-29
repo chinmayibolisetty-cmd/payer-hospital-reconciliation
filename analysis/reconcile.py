@@ -39,6 +39,7 @@ SEED = 20261221  # fixed seed for every random draw before the tag
 HANDCHECK_N = 50
 # Hand-check draws: round 1 used SEED (analysis/handcheck_round1.csv); round 2 uses a new seed.
 HANDCHECK_SEED = 20261222
+INSTITUTIONAL_CLASSES = {"institutional", "both"}
 COMPONENT_MODIFIERS = {"26", "TC"}  # decision 4: professional / technical component rows leave the pairs
 
 # Campus rules (hand check round 1). A CCN can cover several campuses; hospital plan names may
@@ -411,7 +412,10 @@ def insurer_rows(network: str = "1344", exclude_multi_site: bool = False,
     (analysis/gates_insurers.py).
     """
     frame = rows.copy() if rows is not None else pd.read_parquet(path or extract_path(network))
-    frame = frame[frame["billing_class"] == "institutional"].copy()
+    # Billing class "both" (professional and institutional) is eligible as institutional and
+    # flagged (post-tag decision 2026-12-29, docs/decision_log.md; Kaiser labels every rate "both").
+    frame = frame[frame["billing_class"].isin(INSTITUTIONAL_CLASSES)].copy()
+    frame["billing_class_both"] = frame["billing_class"].eq("both")
     drg = frame["billing_code"].isin(DRGS)
     setting_ok = (drg & frame["setting"].isin(["inpatient", "both"])) | (~drg & frame["setting"].isin(["outpatient", "both"]))
     modifiers = frame["billing_code_modifier"].fillna("").str.split(",")
@@ -457,7 +461,7 @@ def hospital_rows(match: str = "1344 primary", keep_unknown_billing: bool = True
         select ccn, code, payer_name, payer_name_raw, plan_name, line_of_business, billing_class,
                setting, methodology, mrf_effective_date, is_comparable_dollar, is_stale_file,
                negotiated_dollar as rate, price_list_id, billing_class_unknown, is_over_50x_median,
-               is_under_50th_median, is_under_1_dollar, is_duplicate
+               is_under_50th_median, is_under_1_dollar, is_duplicate, price_row_id
         from hosp
     """).df()
     text = [hb.label_text(*r) for r in frame[["payer_name", "payer_name_raw", "plan_name"]].itertuples(index=False)]

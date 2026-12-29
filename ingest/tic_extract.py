@@ -21,6 +21,7 @@ import gzip
 import io
 import json
 import re
+import shutil
 import time
 import urllib.request
 import zlib
@@ -102,12 +103,37 @@ class Log:
     seconds_pass2: float = 0.0
 
 
+MIN_FREE_BYTES = 1_000_000_000  # pause below 1 GB free: the laptop has little disk (CLAUDE.md)
+DISK_CHECK_BYTES = 256 * 2**20  # check free space every 256 MB streamed
+DISK_POLL_SECONDS = 60
+
+
+def wait_for_disk(path: Path = ROOT, min_free: int = MIN_FREE_BYTES, poll: float = DISK_POLL_SECONDS,
+                  sleep: Any = time.sleep, usage: Any = shutil.disk_usage) -> int:
+    """Block while free disk space is below `min_free`; returns the seconds waited.
+
+    Nothing here writes downloads to disk, but outputs, logs and other programs still use space,
+    so a run pauses instead of filling the disk. A paused stream that the server drops is
+    resumed by ResumingRaw.
+    """
+    waited = 0
+    while usage(path).free < min_free:
+        if waited == 0:
+            print(f"disk guard: free space below {min_free / 1e9:.1f} GB, pausing", flush=True)
+        sleep(poll)
+        waited += poll
+    if waited:
+        print(f"disk guard: resumed after {waited:.0f} s", flush=True)
+    return int(waited)
+
+
 class CountingReader(io.RawIOBase):
-    """Read-through wrapper that counts bytes, so throughput can be reported."""
+    """Read-through wrapper that counts bytes (for throughput) and checks free disk as it goes."""
 
     def __init__(self, raw: IO[bytes]) -> None:
         self.raw = raw
         self.count = 0
+        self.next_disk_check = DISK_CHECK_BYTES
 
     def readable(self) -> bool:
         return True
@@ -116,6 +142,9 @@ class CountingReader(io.RawIOBase):
         data = self.raw.read(len(buffer))
         buffer[: len(data)] = data
         self.count += len(data)
+        if self.count >= self.next_disk_check:
+            wait_for_disk()
+            self.next_disk_check = self.count + DISK_CHECK_BYTES
         return len(data)
 
 

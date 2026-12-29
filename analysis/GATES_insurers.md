@@ -6,13 +6,8 @@ Gate: condition 1, institutional dollar rates for at least 30 of the 200 hospita
 
 | insurer | product | file date | billing class rows | hospitals with insurer dollar rates | with >= 5 codes (needs 30) | hospital-side cells | primary pairs (needs 50) | pair hospitals | rate-type-only cells | gate |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Health Net (Centene) | combined | 2026-12-03 | professional 3 | 0 | 0 (fail) | 720 | 0 (fail) | 0 | 0 | fail |
-| Kaiser Foundation Health Plan | HMO | 2026-12-01 | both 12336 | 0 | 0 (fail) | 13 | 0 (fail) | 0 | 0 | fail |
+| Health Net (Centene) | combined | 2026-12-03 | professional 3 | 0 | 0 (fail) | 720 | 0 (fail) | 0 | 0 | fail; no usable institutional rates for these hospitals in its California file |
+| Kaiser Foundation Health Plan | HMO | 2026-12-01 | both 12336 | 63 (billing class "both" counted as institutional, flagged) | 57 (pass) | 13 | 3 (fail) | 1 | 970 | fail |
 
-## Not the plan: billing class "both"
+Billing class "both" (professional and institutional) is eligible as institutional and flagged (post-tag decision 2026-12-29, docs/decision_log.md); Kaiser labels every rate "both". The gate result does not change with or without it.
 
-The plan reads institutional rates only. These files label rates "both" (professional and institutional). Counts if "both" were read as institutional, shown only for a decision:
-
-| insurer | product | file date | billing class rows | hospitals with insurer dollar rates | with >= 5 codes (needs 30) | hospital-side cells | primary pairs (needs 50) | pair hospitals | rate-type-only cells | gate |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Kaiser Foundation Health Plan ("both" read as institutional; not the plan) | HMO | 2026-12-01 | both 12336 | 63 | 57 (pass) | 13 | 3 (fail) | 1 | 970 | fail |

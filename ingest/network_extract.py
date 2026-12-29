@@ -349,6 +349,7 @@ def safe_name(text: str) -> str:
 def screen_one(args: tuple[str, str, str, int, dict]) -> dict:
     """Pass 1 on one part (for a worker process); failures are recorded, not raised."""
     source, file_name, network, size, kept = args
+    te.wait_for_disk()
     try:
         result = screen_part(source, kept)
     except Exception as error:  # a part that cannot be read is reported, never skipped silently
@@ -383,6 +384,7 @@ def screen_network(insurer: str, network: str, kept: dict[str, str]) -> pd.DataF
 def extract_one(args: tuple[str, str, str, dict, str]) -> dict:
     """Pass 1 + pass 2 on one selected part, saved as its own Parquet (for a worker process)."""
     source, file_name, insurer, kept, out = args
+    te.wait_for_disk()
     try:
         frame, log = te.extract(source, insurer, kept)
         frame["source_url"] = source

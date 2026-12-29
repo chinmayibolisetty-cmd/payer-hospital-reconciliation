@@ -190,3 +190,14 @@ def test_raw_tab_inside_a_name_is_repaired_and_rows_survive(tmp_path: Path) -> N
     path.write_bytes(body)
     rows, log = extract(str(path), "Test", KEPT)
     assert len(rows) == 3 and log.utf8_repaired
+
+
+def test_wait_for_disk_pauses_until_space_returns() -> None:
+    from collections import namedtuple
+    Usage = namedtuple("Usage", "free")
+    free = iter([0.5e9, 0.8e9, 2e9])
+    slept = []
+    import tic_extract
+    waited = tic_extract.wait_for_disk(min_free=int(1e9), poll=60, sleep=slept.append,
+                                       usage=lambda _: Usage(next(free)))
+    assert waited == 120 and slept == [60, 60]

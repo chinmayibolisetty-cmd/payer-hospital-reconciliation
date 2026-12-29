@@ -1,5 +1,17 @@
 # Blue Shield of California: causes of disagreement (Step 5, rule-based)
 
+## Rules v1 (as written before running)
+
+Everything below is rules v1, run unchanged as fixed in docs/decision_log.md before any cause was counted. Its limits, seen after running (2026-12-29):
+
+- **Plan or network** fires on 110 of 142 mismatched pairs because the hospital row is labeled "PPO/EPO". That contradicts the primary match, which already counts PPO/EPO rows as the 1344 PPO network (Blue Shield's EPO uses its Full PPO Network, PLAN.md section 4). So this flag does not show a plan difference; it shows a label the match accepted.
+
+- **Timing, file-date test** fires on 142 of 142 pairs: most hospital files are more than 6 months from the insurer file, so the test does not separate pairs.
+
+- **Timing, annual-increase test** fires on 0 of 142 pairs.
+
+- So timing is **not supported yet** as a cause: the only test that fires fires on everything. "True conflict" is 0 by construction, because every pair carries the file-date flag. A timing test that re-pairs hospital rates with earlier insurer files is designed in docs/decision_log.md.
+
 Rules fixed in docs/decision_log.md (2026-12-29) before any cause was counted. A cause is a possible benign explanation found in the fields of the two files, not a finding that either side is wrong. "True conflict" means none of the rules applies: same rate type, PPO product, hospital file within 6 months of the insurer file, no flag; the two disclosures still differ. The LLM step and the hand-labeled test set (guide Step 5, items 2–4) come later.
 
 Scope: 142 mismatched pairs (different or very different) of the 254 primary pairs; 3 rate-type mismatch cells (routed directly); 616 insurer-only cells for the zombie test.
