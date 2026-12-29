@@ -341,6 +341,77 @@ def model_text(result: dict, label: str) -> str:
             + md_table(table))
 
 
+# ---------------------------------------------------------------- exploratory (post-tag, not pre-registered)
+
+def without_system(hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: set, ccns: set[str]
+                   ) -> tuple[pd.DataFrame, pd.DataFrame, set]:
+    """Both sides without the given hospitals (used to set one system aside)."""
+    return (hospital[~hospital["ccn"].isin(ccns)], insurer[~insurer["ccn"].isin(ccns)],
+            {c for c in rate_type_only if c[0] not in ccns})
+
+
+def exploratory_without(name: str, hospital: pd.DataFrame, insurer: pd.DataFrame, rate_type_only: set,
+                        reps: int = REPS) -> dict:
+    """Primary agreement with one system's hospitals removed, with its interval and its own baseline."""
+    attributes = hospital_attributes()
+    ccns = set(attributes.loc[attributes["system_name"] == name, "ccn"])
+    h, i, rt = without_system(hospital, insurer, rate_type_only, ccns)
+    cells = cells_for(h, i, rt)
+    both = scored(cells)
+    agree = stat_with_interval(both, agreement, "system", reps).loc["exact + close"]
+    base = baseline(h, i, rt)["exact_close"]
+    return {"system": name, "hospitals removed": len(ccns), "pairs": len(both), "hospitals": both["ccn"].nunique(),
+            "systems": both["system"].nunique(), "agreement": agree, "baseline": base,
+            "categories": share_table(both, "category", rc.SCORED, "system", reps)}
+
+
+def copy_check(hospital_all: pd.DataFrame, bsc: pd.DataFrame, insurer: pd.DataFrame,
+               ccns: set[str]) -> pd.DataFrame:
+    """Per hospital: codes where its Blue Shield rate equals a 1344 rate to the cent, and where that
+    same value is also posted for another payer (counts only).
+
+    hospital_all: the hospital's comparable, non-professional rows for every payer (rate, parent).
+    bsc: its primary Blue Shield rows; insurer: 1344 rows.
+    """
+    rows = []
+    for ccn in sorted(ccns):
+        hb_rows, ins_rows = bsc[bsc["ccn"] == ccn], insurer[insurer["ccn"] == ccn]
+        others = hospital_all[(hospital_all["ccn"] == ccn) & (hospital_all["parent"] != "Blue Shield of California")]
+        codes_bsc = sorted(set(hb_rows["code"]))
+        identical, shared, payers, parents = 0, 0, set(), set()
+        for code in codes_bsc:
+            h_vals = set(hb_rows.loc[hb_rows["code"] == code, "rate"].round(2))
+            i_vals = set(ins_rows.loc[ins_rows["code"] == code, "rate"].round(2))
+            same = h_vals & i_vals
+            identical += bool(same)
+            other = others[(others["code"] == code) & others["rate"].round(2).isin(same)]
+            shared += bool(len(other))
+            payers |= set(other["payer"])
+            parents |= set(other["parent"])
+        rows.append({"ccn": ccn, "codes with a Blue Shield rate": len(codes_bsc),
+                     "codes identical to a 1344 rate": identical,
+                     "of those, same value posted for another payer": shared,
+                     "other payer names with an identical value": len(payers),
+                     "their parent companies": "; ".join(sorted(parents))})
+    return pd.DataFrame(rows)
+
+
+def all_payer_rows() -> pd.DataFrame:
+    """Every payer's comparable, non-professional hospital rows with parent company (for copy_check)."""
+    sys.path.insert(0, str(ROOT / "ingest"))
+    import hospital_insurers as hi
+
+    con = rc.hb.connect()
+    frame = con.sql("""
+        select ccn, code, payer_name, payer_name_raw, plan_name, negotiated_dollar as rate
+        from hosp where is_comparable_dollar and coalesce(billing_class, 'unknown') <> 'professional'
+    """).df()
+    text = [rc.hb.label_text(*r) for r in frame[["payer_name", "payer_name_raw", "plan_name"]].itertuples(index=False)]
+    frame["parent"] = [hi.parent_of(t) for t in text]
+    frame["payer"] = frame["payer_name"].fillna(frame["payer_name_raw"])
+    return frame
+
+
 # ---------------------------------------------------------------- run
 
 CHECKS: list[tuple[str, str, dict, Callable | None]] = [
@@ -428,6 +499,13 @@ def main() -> None:
     r1_cells = cells_for(r1_h, r1_i, r1_rt)
     r1_row = check_row("R1", "1341 HMO network vs. hospital HMO rows (replication, never pooled)", r1_cells)
 
+    # ------------------------------------------------------------ exploratory (post-tag)
+    no_providence = exploratory_without("Providence", hospital, insurer, rate_type_only)
+    s4_hospitals = set(scored(check_cells_by_name["S4 tighter"])["ccn"])
+    s4_h, _, _ = load(window=6)
+    copies = copy_check(all_payer_rows(), s4_h, insurer, s4_hospitals)
+    print("exploratory done", flush=True)
+
     # ------------------------------------------------------------ write
     agree = primary["agreement"].loc["exact + close"]
     cov = primary["coverage"]
@@ -505,6 +583,24 @@ def main() -> None:
                "model with ownership coded nonprofit vs. for-profit, because no government-owned hospital has a pair. "
                "Not part of the headline.\n")
     out.append(model_text(exploratory, "Exploratory primary model (nonprofit vs. for-profit)") + "\n")
+    out.append("## Exploratory, not pre-registered (post-tag; docs/decision_log.md, 2026-12-29)\n")
+    np_agree, np_base = no_providence["agreement"], no_providence["baseline"]
+    out.append(f"**Primary agreement without Providence** ({no_providence['hospitals removed']} Providence hospitals "
+               f"removed from both sides). Not part of the headline.\n")
+    out.append(md_table(pd.DataFrame([
+        ("Pairs scored", f"{no_providence['pairs']} ({no_providence['hospitals']} hospitals, {no_providence['systems']} systems)", ""),
+        ("Agreement (exact + close)", pct(np_agree["value"]), interval(np_agree["low"], np_agree["high"])),
+        ("Chance baseline (200 shuffles, same rule, without Providence)", pct(np_base.mean()),
+         f"95% range {interval(np_base.quantile(0.025), np_base.quantile(0.975))}"),
+        ("Agreement above chance", f"{100 * (np_agree['value'] - np_base.mean()):.1f} points", ""),
+    ], columns=["Measure", "Value", "95% CI"])) + "\n")
+    out.append(md_table(share_rows(no_providence["categories"], "category")) + "\n")
+    out.append(f"**Copy check, S4 6-month group** ({len(s4_hospitals)} hospitals whose file is within 6 months of "
+               "2026-12-01; counts only). For each hospital: codes where its Blue Shield (primary-matched) rate equals "
+               "a 1344 rate to the cent, and how many of those identical values the same file also posts for another "
+               "payer. An identical value posted for several payers can be a shared fee schedule or a rate copied "
+               "across payer lines; this check does not say which.\n")
+    out.append(md_table(copies) + "\n")
     out.append("## 10. Sensitivity checks and replication (each reported separately, never pooled)\n")
     out.append(md_table(pd.DataFrame(check_rows + [r1_row])) + "\n")
     out.append(f"S1 chance baseline (median pair, 200 shuffles): mean {pct(s1_base.mean())}, 95% range "

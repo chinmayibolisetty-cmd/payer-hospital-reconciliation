@@ -173,3 +173,12 @@ def test_resume_refuses_a_server_that_ignores_range(monkeypatch) -> None:
     monkeypatch.setattr(tic_extract.urllib.request, "urlopen", lambda *a, **k: Response())
     with pytest.raises(ConnectionError):
         tic_extract.open_url("http://x/f.json.gz", 100)
+
+
+def test_invalid_utf8_in_a_name_is_repaired_and_rows_survive(tmp_path: Path) -> None:
+    body = json.dumps(sample()).replace('"Test Plan"', '"Test Plan BAYxxN"').encode()
+    body = body.replace(b"BAYxxN", b"BAY\xd3N")  # a Latin-1 byte, invalid as UTF-8
+    path = tmp_path / "2026-12-01_KFHP_NC-COMMERCIAL_in-network-rates.json"
+    path.write_bytes(body)
+    rows, log = extract(str(path), "Test", KEPT)
+    assert len(rows) == 3 and log.utf8_repaired

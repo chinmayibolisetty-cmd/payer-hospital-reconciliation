@@ -98,6 +98,7 @@ class Log:
     compressed_bytes: int = 0
     json_bytes_pass2: int = 0
     seconds_pass1: float = 0.0
+    utf8_repaired: bool = False
     seconds_pass2: float = 0.0
 
 
@@ -226,10 +227,42 @@ class ZipMemberReader(io.RawIOBase):
         return size
 
 
-def open_json(source: str) -> tuple[IO[bytes], CountingReader, CountingReader]:
+class Utf8Repair(io.RawIOBase):
+    """Byte stream with invalid UTF-8 sequences replaced by U+FFFD; valid bytes pass unchanged.
+
+    Used only after a file fails to parse for invalid UTF-8 (Kaiser's files carry Latin-1 bytes
+    in provider names). Invalid bytes occur inside JSON strings, so the JSON stays valid.
+    """
+
+    def __init__(self, raw: IO[bytes]) -> None:
+        import codecs
+
+        self.raw, self.decoder, self.pending = raw, codecs.getincrementaldecoder("utf-8")("replace"), b""
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        while not self.pending:
+            chunk = self.raw.read(READ_CHUNK)
+            self.pending = self.decoder.decode(chunk, final=not chunk).encode("utf-8")
+            if not chunk:
+                break
+        size = min(len(buffer), len(self.pending))
+        buffer[:size], self.pending = self.pending[:size], self.pending[size:]
+        return size
+
+
+def invalid_utf8(error: Exception) -> bool:
+    """True for a parser error caused by invalid UTF-8 bytes."""
+    return "invalid bytes in UTF8" in str(error) or isinstance(error, UnicodeDecodeError)
+
+
+def open_json(source: str, repair_utf8: bool = False) -> tuple[IO[bytes], CountingReader, CountingReader]:
     """JSON byte stream from a gzipped, zipped (one member) or plain source, detected from its first bytes.
 
-    Returns the stream plus counters for compressed and unpacked bytes.
+    Returns the stream plus counters for compressed and unpacked bytes. repair_utf8 replaces
+    invalid UTF-8 bytes (see Utf8Repair).
     """
     compressed = CountingReader(open_raw(source))
     buffered = io.BufferedReader(compressed, READ_CHUNK)
@@ -241,6 +274,8 @@ def open_json(source: str) -> tuple[IO[bytes], CountingReader, CountingReader]:
         stream = io.BufferedReader(ZipMemberReader(buffered), READ_CHUNK)
     else:
         stream = buffered
+    if repair_utf8:
+        stream = io.BufferedReader(Utf8Repair(stream), READ_CHUNK)
     unpacked = CountingReader(stream)
     return io.BufferedReader(unpacked, READ_CHUNK), compressed, unpacked
 
@@ -380,20 +415,36 @@ def read_in_network(stream: IO[bytes], groups: dict[Any, list[Provider]], kept: 
 
 def extract(source: str, insurer: str, kept: dict[str, str],
             network_id: str | None = None) -> tuple[pd.DataFrame, Log]:
-    """Run both passes over one file and return the kept rows and the log."""
+    """Run both passes over one file and return the kept rows and the log.
+
+    A file that fails for invalid UTF-8 is read again with those bytes replaced.
+    """
+    try:
+        return extract_once(source, insurer, kept, network_id, repair_utf8=False)
+    except Exception as error:
+        if not invalid_utf8(error):
+            raise
+        frame, log = extract_once(source, insurer, kept, network_id, repair_utf8=True)
+        log.utf8_repaired = True
+        return frame, log
+
+
+def extract_once(source: str, insurer: str, kept: dict[str, str], network_id: str | None,
+                 repair_utf8: bool) -> tuple[pd.DataFrame, Log]:
+    """Both passes over one file, optionally repairing invalid UTF-8."""
     backend = c_backend()
     log = Log(backend=backend.backend)
     meta = file_metadata(source)
     meta["network_id"] = network_id or meta["network_id"]
 
     start = time.monotonic()
-    stream, compressed, _ = open_json(source)
+    stream, compressed, _ = open_json(source, repair_utf8)
     with stream:
         groups = read_provider_references(stream, kept, log, backend)
     log.seconds_pass1 = time.monotonic() - start
 
     start = time.monotonic()
-    stream, compressed, unpacked = open_json(source)
+    stream, compressed, unpacked = open_json(source, repair_utf8)
     with stream:
         rows = list(read_in_network(stream, groups, kept, log, backend))
     log.seconds_pass2 = time.monotonic() - start

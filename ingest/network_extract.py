@@ -54,11 +54,24 @@ RATE_KEY = ["ccn", "npi", "tin", "tin_type", "billing_code", "code_type", "negot
 
 
 def screen_part(source: str, kept: dict[str, str]) -> dict[str, Any]:
-    """Pass 1 on one part: which kept NPIs (and hospitals) it references, and bytes read."""
+    """Pass 1 on one part: which kept NPIs (and hospitals) it references, and bytes read.
+
+    A part that fails for invalid UTF-8 is read again with those bytes replaced (utf8_repaired).
+    """
+    try:
+        return screen_part_once(source, kept, repair_utf8=False) | {"utf8_repaired": False}
+    except Exception as error:
+        if not te.invalid_utf8(error):
+            raise
+        return screen_part_once(source, kept, repair_utf8=True) | {"utf8_repaired": True}
+
+
+def screen_part_once(source: str, kept: dict[str, str], repair_utf8: bool) -> dict[str, Any]:
+    """Pass 1 on one part, optionally repairing invalid UTF-8."""
     backend = te.c_backend()
     log = te.Log(backend=backend.backend)
     start = time.monotonic()
-    stream, compressed, unpacked = te.open_json(source)
+    stream, compressed, unpacked = te.open_json(source, repair_utf8)
     with stream:
         groups = te.read_provider_references(stream, kept, log, backend)
     npis = sorted({p.npi for providers in groups.values() for p in providers})

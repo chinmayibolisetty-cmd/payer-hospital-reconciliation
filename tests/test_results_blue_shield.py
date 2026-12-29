@@ -89,3 +89,15 @@ def test_keep_pairs_drops_only_scored_cells_outside_the_set() -> None:
                           "category": ["exact", "different", "hospital only"]})
     kept = rb.keep_pairs(frame, {("A", "470")})
     assert kept["ccn"].tolist() == ["A", "C"]
+
+
+def test_copy_check_counts_identical_values_and_other_payers() -> None:
+    bsc = pd.DataFrame({"ccn": ["A", "A"], "code": ["470", "807"], "rate": [100.0, 50.0]})
+    insurer = pd.DataFrame({"ccn": ["A", "A"], "code": ["470", "807"], "rate": [100.0, 55.0]})
+    others = pd.DataFrame({"ccn": ["A", "A", "A"], "code": ["470", "470", "807"], "rate": [100.0, 100.0, 50.0],
+                           "parent": ["Aetna (CVS Health)", "Blue Shield of California", "Cigna"],
+                           "payer": ["Aetna", "Blue Shield", "Cigna"]})
+    row = rb.copy_check(others, bsc, insurer, {"A"}).iloc[0]
+    assert row["codes with a Blue Shield rate"] == 2 and row["codes identical to a 1344 rate"] == 1
+    assert row["of those, same value posted for another payer"] == 1
+    assert row["their parent companies"] == "Aetna (CVS Health)"  # Cigna's 50 is not an identical 1344 value
