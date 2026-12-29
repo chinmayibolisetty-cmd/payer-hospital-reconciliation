@@ -150,3 +150,17 @@ def test_a_part_that_fails_to_screen_is_recorded_not_raised() -> None:
 
     result = screen_one(("/no/such/part.json.gz", "part.json.gz", "N", 10, KEPT))
     assert result["matched_npis"] == 0 and result["error"].startswith("FileNotFoundError")
+
+
+def test_aetna_parts_use_the_resolved_url(tmp_path, monkeypatch) -> None:
+    import pandas as pd
+    import network_extract as ne
+    path = tmp_path / "inv.parquet"
+    pd.DataFrame({"insurer": ["Aetna", "Aetna"], "is_relevant": [True, True],
+                  "network_name": ["AHF HMO", "AHF HMO"], "file_name": ["a.json.gz", "b.json.gz"],
+                  "file_url": ["https://h//prd/a.json.gz", "https://h//prd/b.json.gz"],
+                  "resolved_url": ["https://h/egress/prd/a.json.gz", None],
+                  "size_bytes": [1, 2]}).to_parquet(path)
+    monkeypatch.setattr(ne, "AETNA_INVENTORY", path)
+    parts = ne.candidate_parts("aetna")
+    assert parts["source"].tolist() == ["https://h/egress/prd/a.json.gz", "https://h//prd/b.json.gz"]

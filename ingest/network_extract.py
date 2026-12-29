@@ -142,7 +142,10 @@ def candidate_parts(insurer: str) -> pd.DataFrame:
         inventory = pd.read_parquet(AETNA_INVENTORY)
         inventory = inventory[(inventory["insurer"] == "Aetna") & inventory["is_relevant"]
                               & ~inventory["network_name"].str.contains("dental", case=False, na=False)]
-        return pd.DataFrame({"source": inventory["file_url"], "file_name": inventory["file_name"],
+        # Aetna's TOC lists URLs with an empty host path ("healthsparq.com//prd/..."), which the
+        # server refuses (HTTP 400); the inventory's HEAD step recorded the working URL.
+        source = inventory["resolved_url"].fillna(inventory["file_url"])
+        return pd.DataFrame({"source": source, "file_name": inventory["file_name"],
                              "size_bytes": inventory["size_bytes"], "network_label": inventory["network_name"],
                              "product": [network_product(n) for n in inventory["network_name"]]})
     inventory = pd.read_parquet(INVENTORY_DIR / f"{insurer}.parquet")

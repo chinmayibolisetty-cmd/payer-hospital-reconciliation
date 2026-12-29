@@ -119,8 +119,10 @@ Streamed from the insurers' servers and filtered while reading; the source files
 
 | File | Source files (distinct) | File dates | Rows | SHA-256 |
 |---|---|---|---|---|
+| data/interim/tic/cigna_primary.parquet | 2026-12-01_cigna-health-life-insurance-company_national-ppo_in-network-rates.json.gz | 2026-12-01 | 1051 | 2b0a79e55f5b2f009374ec9407b7e9a78b51f659af0c619742b94f013ec25fb7 |
 | data/interim/tic/healthnet_primary.parquet | 2026-12-03_centene-management-company-llc_healthnet-ca_in-network.json | 2026-12-03 | 3 | cca238aa9bcc4231982f355cb3d0ce9b1bf95ae5055072057c81ccc0965cc8d0 |
 | data/interim/tic/kaiser_primary.parquet | 2026-12-01_KFHP_NC-COMMERCIAL_in-network-rates.zip; 2026-12-01_KFHP_SC-COMMERCIAL_in-network-rates.zip | 2026-12-01 | 12336 | b34b075256d69fba31e77285ea56d593721f374952b74aae39ef6c2f614f4c10 |
+| data/interim/tic/cigna_replication.parquet | 2026-12-01_cigna-health-life-insurance-company_southern-ca-hmo_in-network-rates.json.gz | 2026-12-01 | 647 | 43103d327480eda4bfdf9c8367cb99be7d2843aed647a206a25578ec620f1757 |
 | data/interim/tic/kaiser_replication.parquet | 2026-12-01_KPIC_NC-COMMERCIAL_in-network-rates.zip | 2026-12-01 | 7786 | 704bb0089f377c8f07392fa9402202b7391949fdd6e142640b1476bf0d70cd49 |
 
 <!-- other-insurers:end -->

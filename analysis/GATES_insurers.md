@@ -8,6 +8,7 @@ Gate: condition 1, institutional dollar rates for at least 30 of the 200 hospita
 |---|---|---|---|---|---|---|---|---|---|---|
 | Health Net (Centene) | combined | 2026-12-03 | professional 3 | 0 | 0 (fail) | 720 | 0 (fail) | 0 | 0 | fail; no usable institutional rates for these hospitals in its California file |
 | Kaiser Foundation Health Plan | HMO | 2026-12-01 | both 12336 | 63 (billing class "both" counted as institutional, flagged) | 57 (pass) | 13 | 3 (fail) | 1 | 970 | fail |
+| Cigna | PPO | 2026-12-01 | institutional 781; professional 270 | 98 | 72 (pass) | 234 | 172 (pass) | 35 | 17 | pass |
 
 Billing class "both" (professional and institutional) is eligible as institutional and flagged (post-tag decision 2026-12-29, docs/decision_log.md); Kaiser labels every rate "both". The gate result does not change with or without it.
 
