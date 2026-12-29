@@ -23,6 +23,7 @@ import json
 import re
 import time
 import urllib.request
+import zlib
 from collections import Counter
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
@@ -130,15 +131,68 @@ def open_raw(source: str) -> IO[bytes]:
     return open(source, "rb")
 
 
+ZIP_LOCAL_HEADER = b"PK\x03\x04"
+
+
+class ZipMemberReader(io.RawIOBase):
+    """First member of a zip archive, inflated while it streams (Kaiser publishes one JSON per zip).
+
+    Reads the local file header at the start, so no seek to the central directory is needed;
+    a deflate stream ends by itself, so a data descriptor after it does no harm.
+    """
+
+    def __init__(self, raw: IO[bytes]) -> None:
+        header = raw.read(30)
+        if header[:4] != ZIP_LOCAL_HEADER:
+            raise ValueError("not a zip local file header")
+        method = int.from_bytes(header[8:10], "little")
+        if method not in (0, 8):
+            raise ValueError(f"zip compression method {method} is not supported")
+        raw.read(int.from_bytes(header[26:28], "little") + int.from_bytes(header[28:30], "little"))
+        self.raw, self.inflate = raw, (zlib.decompressobj(-zlib.MAX_WBITS) if method == 8 else None)
+        self.stored_left = int.from_bytes(header[18:22], "little") if method == 0 else 0
+        self.pending = b""
+
+    def readable(self) -> bool:
+        return True
+
+    def readinto(self, buffer) -> int:
+        while not self.pending:
+            if self.inflate is None:
+                if self.stored_left <= 0:
+                    return 0
+                chunk = self.raw.read(min(READ_CHUNK, self.stored_left))
+                self.stored_left -= len(chunk)
+                self.pending = chunk
+                if not chunk:
+                    return 0
+                continue
+            if self.inflate.eof:
+                return 0
+            chunk = self.raw.read(READ_CHUNK)
+            if not chunk:
+                return 0
+            self.pending = self.inflate.decompress(chunk)
+        size = min(len(buffer), len(self.pending))
+        buffer[:size], self.pending = self.pending[:size], self.pending[size:]
+        return size
+
+
 def open_json(source: str) -> tuple[IO[bytes], CountingReader, CountingReader]:
-    """JSON byte stream from a gzipped or plain source, detected from the first two bytes.
+    """JSON byte stream from a gzipped, zipped (one member) or plain source, detected from its first bytes.
 
     Returns the stream plus counters for compressed and unpacked bytes.
     """
     compressed = CountingReader(open_raw(source))
     buffered = io.BufferedReader(compressed, READ_CHUNK)
-    is_gzip = buffered.peek(2)[:2] == b"\x1f\x8b"
-    stream: IO[bytes] = gzip.GzipFile(fileobj=buffered) if is_gzip else buffered
+    start = buffered.peek(4)[:4]
+    stream: IO[bytes]
+    if start[:2] == b"\x1f\x8b":
+        stream = gzip.GzipFile(fileobj=buffered)
+    elif start == ZIP_LOCAL_HEADER:
+        stream = io.BufferedReader(ZipMemberReader(buffered), READ_CHUNK)
+    else:
+        stream = buffered
     unpacked = CountingReader(stream)
     return io.BufferedReader(unpacked, READ_CHUNK), compressed, unpacked
 

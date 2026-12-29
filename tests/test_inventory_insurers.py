@@ -39,6 +39,7 @@ def test_scope_rules() -> None:
                  0, "") == "out: other state's network"
     assert scope("cigna", "2026-12-01_cigna_pathwell-ppo_in-network-rates.json.gz", 0, "").startswith("candidate: national")
     assert scope("uhc", "x_Insurer_Behavior-Health_P3_in-network-rates.json.gz", 0, "") == "out: not medical / behavioral health"
+    assert scope("kaiser", "2026-12-01_KFHP_NC-COMMERCIAL_in-network-rates.zip", 89, "") == "candidate: Kaiser California region"
     assert scope("healthnet", "2026-12-03_centene_healthnet-or_in-network.json", 0, "") == "out: other state"
     assert scope("healthnet", "2026-12-03_centene_ambetter-ca_in-network.json", 0, "") == "out: individual market"
 

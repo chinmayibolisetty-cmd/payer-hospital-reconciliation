@@ -10,7 +10,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ingest"))
 from network_extract import (choose_across_networks, choose_parts, dedupe_rates, expected_plan,  # noqa: E402
                              largest_network, network_product, pool_networks, product_networks,
-                             screen_part, uhc_products)
+                             drop_kaiser_hospitals, kaiser_network, kaiser_product, screen_part, uhc_products)
 
 KEPT = {"1111111111": "050001", "2222222222": "050002"}
 
@@ -133,3 +133,13 @@ def test_uhc_hmo_licensee_files_are_hmo_and_vendor_files_out() -> None:
         "product": ["unclear", "unclear", "unclear", "unclear", "PPO"],
     })
     assert uhc_products(inventory) == ["HMO", "HMO", "out", "out", "PPO"]
+
+
+def test_kaiser_networks_by_entity_and_region() -> None:
+    assert kaiser_network("2026-12-01_KFHP_NC-COMMERCIAL_in-network-rates.zip") == "KFHP NC"
+    assert kaiser_network("2026-12-01_SELF-FUNDED_SC-COMMERCIAL_in-network-rates.zip") == "SELF-FUNDED SC"
+    assert [kaiser_product(n) for n in ["KFHP NC", "KPIC SC", "SELF-FUNDED NC"]] == ["HMO", "PPO", "unclear"]
+
+
+def test_kaiser_screening_skips_kaiser_owned_hospitals() -> None:
+    assert drop_kaiser_hospitals({"1": "050001", "2": "050002"}, {"050002"}) == {"1": "050001"}

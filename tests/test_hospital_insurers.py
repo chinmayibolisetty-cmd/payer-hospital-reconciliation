@@ -107,11 +107,23 @@ def test_product_counts_and_leading_product() -> None:
     frame = pd.DataFrame({
         "ccn": ["050001", "050001", "050002", "050002", "050003", "050003"],
         "code": ["470", "470", "470", "807", "470", "807"],
-        "parent": [UHC] * 5 + ["Kaiser Foundation Health Plan"],
+        "parent": [UHC] * 5 + ["Molina"],
         "segment": ["commercial"] * 6,
         "name": ["uhc hmo", "uhc ppo", "uhc hmo", "uhc all commercial plans", "uhc ppo", "kaiser hmo"],
+        "is_kaiser": [False] * 6,
     })
     counts = product_counts(frame)
     cells = counts.set_index("product")["cells"].to_dict()
-    assert cells == {"HMO": 2, "PPO": 2, "combined": 1}  # Kaiser left out
+    assert cells == {"HMO": 2, "PPO": 2, "combined": 1}
     assert leading_product(counts, UHC) == "PPO"  # tie on cells goes to PPO
+
+
+def test_kaiser_counts_only_at_non_kaiser_hospitals() -> None:
+    frame = pd.DataFrame({
+        "ccn": ["050001", "050002", "050002"], "code": ["470", "470", "470"],
+        "parent": ["Kaiser Foundation Health Plan", "Kaiser Foundation Health Plan", UHC],
+        "segment": ["commercial"] * 3, "name": ["kaiser hmo", "kaiser hmo", "uhc hmo"],
+        "is_kaiser": [True, False, True],  # 050001 is a Kaiser hospital; UHC rows there stay
+    })
+    counts = product_counts(frame).set_index("parent")["hospitals"].to_dict()
+    assert counts == {"Kaiser Foundation Health Plan": 1, UHC: 1}

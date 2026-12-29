@@ -28,6 +28,10 @@ Health Net (Centene),POS,1,4,7
 Health Net (Centene),PPO,28,169,205
 Health Net (Centene),combined,56,292,671
 Health Net (Centene),unclear,73,411,774
+Kaiser Foundation Health Plan,EPO,1,4,7
+Kaiser Foundation Health Plan,HMO,3,13,19
+Kaiser Foundation Health Plan,combined,29,167,306
+Kaiser Foundation Health Plan,unclear,17,90,284
 UnitedHealthcare,EPO,1,2,5
 UnitedHealthcare,HMO,95,769,1728
 UnitedHealthcare,PPO,46,288,548

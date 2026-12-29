@@ -110,3 +110,20 @@ def test_pass_one_stops_when_provider_references_end(tmp_path: Path) -> None:
     stream, _, _ = open_json(str(broken))
     groups = read_provider_references(stream, KEPT, Log(), c_backend())
     assert set(groups) == {1, 3}
+
+
+@pytest.mark.parametrize("compression", ["deflated", "stored"])
+def test_zip_input_gives_the_same_rows_as_plain(files: tuple[str, str], tmp_path: Path, compression: str) -> None:
+    import zipfile
+
+    # Kaiser publishes each in-network file as a one-member zip; it is streamed, never seeked.
+    archive = tmp_path / f"2026-12-01_KFHP_NC-COMMERCIAL_in-network-rates_{compression}.zip"
+    method = zipfile.ZIP_DEFLATED if compression == "deflated" else zipfile.ZIP_STORED
+    with zipfile.ZipFile(archive, "w", compression=method) as zf:
+        zf.writestr("in-network-rates.json", json.dumps(sample()))
+    plain, _ = extract(files[0], "Test", KEPT)
+    zipped, _ = extract(str(archive), "Test", KEPT)
+    # File-name metadata (network id) differs between the two names; the rate rows must not.
+    columns = ["ccn", "npi", "tin", "billing_code", "negotiated_rate", "billing_class", "setting"]
+    pd.testing.assert_frame_equal(plain[columns], zipped[columns])
+    assert len(zipped) == 3

@@ -136,6 +136,9 @@ def candidate_parts(insurer: str) -> pd.DataFrame:
     if insurer == "uhc":
         inventory = inventory.assign(product=uhc_products(inventory))
         inventory = inventory[inventory["product"] != "out"]
+    if insurer == "kaiser":
+        inventory = inventory.assign(network_label=[kaiser_network(n) for n in inventory["file_name"]])
+        inventory = inventory.assign(product=[kaiser_product(n) for n in inventory["network_label"]])
     return inventory[["request_url", "file_name", "size_bytes", "network_label", "product"]].rename(
         columns={"request_url": "source"})
 
@@ -160,6 +163,25 @@ def uhc_products(inventory: pd.DataFrame) -> list[str]:
         else:
             products.append(product)
     return products
+
+
+# Kaiser writes the same network_name ("COMMERCIAL (HMO,DHMO)") into the files of different
+# entities, including KPIC's PPO file, so its networks are named by entity and region from the
+# file name, and the product comes from the plan names in each entity's TOC: Kaiser Foundation
+# Health Plan (KFHP) lists HMO plans (62 HMO and 3 POS group plans per region), Kaiser Permanente
+# Insurance Company (KPIC) only PPO plans; the self-funded plans (SF) name no product.
+KAISER_PRODUCTS = {"KFHP": "HMO", "KPIC": "PPO", "SELF-FUNDED": "unclear"}
+
+
+def kaiser_network(file_name: str) -> str:
+    """Kaiser network label from the file name: '2026-12-01_KFHP_NC-COMMERCIAL_in-...' -> 'KFHP NC'."""
+    match = re.match(r"^\d{4}-\d{2}-\d{2}_([A-Z-]+)_([A-Z]{2})-", file_name)
+    return f"{match.group(1)} {match.group(2)}" if match else file_name
+
+
+def kaiser_product(network: str) -> str:
+    """Product of a Kaiser network by its entity (HMO, PPO or unclear)."""
+    return KAISER_PRODUCTS.get(network.split(" ")[0], "unclear")
 
 
 def network_product(network: str | None) -> str:
@@ -230,6 +252,18 @@ def pool_networks(frames: list[pd.DataFrame]) -> pd.DataFrame:
     return dedupe_rates(pd.concat(frames, ignore_index=True))
 
 
+def drop_kaiser_hospitals(kept: dict[str, str], kaiser_ccns: set[str]) -> dict[str, str]:
+    """Kept NPIs without Kaiser-owned hospitals: Kaiser's own rates there are never compared."""
+    return {npi: ccn for npi, ccn in kept.items() if ccn not in kaiser_ccns}
+
+
+def kaiser_ccns() -> set[str]:
+    """CCNs of Kaiser-owned hospitals in the sample (hospital project's is_kaiser)."""
+    hospitals = pd.read_parquet(ROOT / "data" / "from_hospital_project" / "analysis_hospitals.parquet",
+                                columns=["ccn", "is_kaiser"])
+    return set(hospitals.loc[hospitals["is_kaiser"].fillna(False).astype(bool), "ccn"].astype(str))
+
+
 def network_parts(insurer: str, network: str) -> pd.DataFrame:
     """Candidate parts of one network, with sizes."""
     parts = candidate_parts(insurer)
@@ -238,7 +272,8 @@ def network_parts(insurer: str, network: str) -> pd.DataFrame:
 
 # Insurer keys of the inventories, by hospital-side parent name.
 INSURER_KEYS = {"UnitedHealthcare": "uhc", "Anthem Blue Cross (Elevance)": "anthem", "Aetna (CVS Health)": "aetna",
-                "Cigna": "cigna", "Health Net (Centene)": "healthnet", "Blue Shield of California": "blueshield"}
+                "Cigna": "cigna", "Health Net (Centene)": "healthnet", "Blue Shield of California": "blueshield",
+                "Kaiser Foundation Health Plan": "kaiser"}
 # Fixed earlier, not chosen by the product rule (decided 2026-12-21).
 FIXED = {"blueshield": ("PPO", "1344 (Blue Shield PPO, already extracted)"),
          "healthnet": ("combined", "healthnet-ca (one file, all California group products)")}
@@ -292,6 +327,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.limit:
         parts = parts.head(args.limit)
     kept = te.load_kept_npis()
+    if args.insurer == "kaiser":
+        kept = drop_kaiser_hospitals(kept, kaiser_ccns())
     rows = []
     for part in parts.itertuples(index=False):
         result = screen_part(part.source, kept) | {"file_name": part.file_name, "size_bytes": part.size_bytes}

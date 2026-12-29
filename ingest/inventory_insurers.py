@@ -12,7 +12,7 @@ AccessMRF's mirror; the file URLs inside still point to Cigna's host.
 
 Output: data/interim/tic_inventory_insurers/<insurer key>.parquet, one file per TOC group
 Usage:
-  python ingest/inventory_insurers.py <insurer key> [...]   # stream and size: uhc healthnet cigna anthem
+  python ingest/inventory_insurers.py <insurer key> [...]   # stream and size: uhc healthnet cigna anthem kaiser
   python ingest/inventory_insurers.py report               # summary of all saved inventories
 """
 
@@ -63,6 +63,12 @@ TOCS: tuple[Toc, ...] = (
     Toc("cigna", "Cigna Health and Life Insurance Company (AccessMRF mirror)",
         "https://data.accessmrf.com/toc-mirrors/cigna/2026-12-01/2026-12-01_cigna-health-life-insurance-company_index.json.gz"
         "?accessmrf_filename=2026-12-01_cigna-health-life-insurance-company_index.json.gz"),
+    # Kaiser's California TOCs (found through AccessMRF's source list, month 2026-12-01): per region,
+    # Kaiser Foundation Health Plan (KFHP, the HMO), Kaiser Permanente Insurance Company (KPIC, PPO)
+    # and self-funded plans (SF, issuer KPIC). Plain JSON; the rate files are single-member zips.
+    *(Toc("kaiser", f"Kaiser {entity} {region.upper()}",
+          f"https://healthy.kaiserpermanente.org/pricing/innetwork/{region}/2026-12-01_{entity}-{region.upper()}_index.json")
+      for region in ("nc", "sc") for entity in ("KFHP", "KPIC", "SF")),
     Toc("healthnet", "Health Net (Centene)",
         "https://www.centene.com/content/dam/centene/Centene%20Corporate/json/DOCUMENT/2026-12-03_healthnet_index.json"),
 )
@@ -89,6 +95,9 @@ def peek_network_name(url: str) -> str | None:
         start = response.read(PEEK_BYTES)
     if start[:2] == b"\x1f\x8b":
         start = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(start)
+    elif start[:4] == b"PK\x03\x04":  # zip: skip the local header, inflate the raw deflate data
+        skip = 30 + int.from_bytes(start[26:28], "little") + int.from_bytes(start[28:30], "little")
+        start = zlib.decompressobj(-zlib.MAX_WBITS).decompress(start[skip:])
     match = re.search(r'"network_name"\s*:\s*\[\s*"([^"]*)"', start.decode("utf-8", "replace"))
     return match.group(1) if match else None
 
@@ -240,6 +249,9 @@ def scope(key: str, name: str, ca_plans: int, plan_names: str) -> str:
         if CIGNA_NATIONAL.search(name):
             return "candidate: national network (may include California)"
         return "out: other state's network"
+    if key == "kaiser":
+        # Only the six California TOCs are read; every file in them is a California region file.
+        return "candidate: Kaiser California region"
     if key == "healthnet":
         return "candidate: California" if CALIFORNIA.search(text) or ca_plans else "out: other state"
     return "out: unknown insurer"

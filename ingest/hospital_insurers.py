@@ -18,13 +18,16 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "ingest"))
-from hospital_bsc import BLUE_SHIELD, GOVERNMENT, INDIVIDUAL, OTHER_BLUES, connect, label_text  # noqa: E402
+from hospital_bsc import BLUE_SHIELD, EXPORTS, GOVERNMENT, INDIVIDUAL, OTHER_BLUES, connect, label_text  # noqa: E402
 
 RANKING_FILE = ROOT / "ingest" / "hospital_insurer_ranking.csv"
 PRODUCTS_FILE = ROOT / "ingest" / "hospital_insurer_products.csv"
-# Insurers analysed (PLAN.md section 4A); Kaiser is excluded.
+# Insurers analysed (PLAN.md section 4A). Kaiser Foundation Health Plan is the seventh, at
+# non-Kaiser hospitals only (my decision 2026-12-21): at Kaiser-owned hospitals payment is an
+# internal budget, not a contract between separate parties, so those rows stay out.
+KAISER = "Kaiser Foundation Health Plan"
 ANALYSED = ["UnitedHealthcare", "Anthem Blue Cross (Elevance)", "Aetna (CVS Health)",
-            "Blue Shield of California", "Health Net (Centene)", "Cigna"]
+            "Blue Shield of California", "Health Net (Centene)", "Cigna", KAISER]
 
 # Out-of-state Blue plans reached through BlueCard: "blue cross - vt", "bcbs", "blue cross blue shield".
 # They are not Anthem Blue Cross of California and publish no California network file of their own.
@@ -128,9 +131,18 @@ def product_of(text: str, parent: str) -> str:
     return "unclear"
 
 
+def kaiser_at_own_hospital(parent: pd.Series, is_kaiser: pd.Series) -> pd.Series:
+    """True for Kaiser Foundation Health Plan rows at Kaiser-owned hospitals (always excluded)."""
+    return (parent == KAISER) & is_kaiser.fillna(False).astype(bool)
+
+
 def product_counts(frame: pd.DataFrame) -> pd.DataFrame:
-    """Hospitals, cells and rows per insurer and product, commercial rows of analysed insurers only."""
-    comm = frame[(frame["segment"] == "commercial") & frame["parent"].isin(ANALYSED)]
+    """Hospitals, cells and rows per insurer and product, commercial rows of analysed insurers only.
+
+    Kaiser's rows at its own hospitals are left out (needs an is_kaiser column).
+    """
+    comm = frame[(frame["segment"] == "commercial") & frame["parent"].isin(ANALYSED)
+                 & ~kaiser_at_own_hospital(frame["parent"], frame["is_kaiser"])]
     comm = comm.assign(product=[product_of(t, p) for t, p in zip(comm["name"], comm["parent"])],
                        cell=comm["ccn"] + "|" + comm["code"])
     return (comm.groupby(["parent", "product"])
@@ -178,7 +190,8 @@ def rows(con) -> pd.DataFrame:
     frame["name"] = text
     frame["bare_blue_cross"] = [anthem_by_bare_blue_cross(t) for t in text]
     frame["mcs_unclear"] = [is_mcs(t) for t in text]
-    return frame
+    kaiser = con.sql(f"select ccn, is_kaiser from '{EXPORTS}/analysis_hospitals.parquet'").df()
+    return frame.merge(kaiser, on="ccn", how="left")
 
 
 def ranking(frame: pd.DataFrame) -> pd.DataFrame:
