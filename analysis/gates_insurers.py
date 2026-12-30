@@ -54,6 +54,15 @@ def primary_path(insurer: str) -> Path:
     return rc.TIC_DIR / f"{insurer}_primary.parquet"
 
 
+def primary_incomplete(insurer: str) -> int:
+    """Selected primary parts whose extraction failed, from the run report (0 if none or no report)."""
+    report = rc.ROOT / "data" / "interim" / "tic_screen" / insurer / "run_report.json"
+    if not report.exists():
+        return 0
+    import json
+    return int(json.loads(report.read_text()).get("parts_not_extracted", {}).get("primary", 0))
+
+
 def file_date(path: Path) -> pd.Timestamp:
     """The insurer's file date: the most common posting date among its extracted rows."""
     dates = pd.read_parquet(path, columns=["file_date"])["file_date"]
@@ -168,6 +177,11 @@ def main(insurers: list[str] | None = None) -> pd.DataFrame:
         parent, product = INSURERS[insurer]
         if not primary_path(insurer).exists():
             rows.append({"insurer": parent, "product": product, "gate": "no extract yet"})
+            continue
+        incomplete = primary_incomplete(insurer)
+        if incomplete:
+            rows.append({"insurer": parent, "product": product,
+                         "gate": f"not evaluated: {incomplete} primary parts not extracted yet"})
             continue
         dollar, rate_type_only, toc = insurer_side(insurer)
         hospital = hospital_side(parent, product, toc)

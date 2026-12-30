@@ -12,7 +12,7 @@ Conditions, as logged before any file was read:
   * a pair whose date-matched file has no dollar rate for its cell is dropped from both pairings;
   * closest-pair rule and the same insurer row rules, with that month's date for expiry;
   * exact + close for both pairings, the difference with a paired system bootstrap (2,000 reps,
-    seed 20261221), and category moves; overall here, Providence only in reports/private/.
+    seed 20261221), and category moves; overall here, the largest system only in reports/private/.
 
 Usage:
   python analysis/timing_blue_shield.py
@@ -30,11 +30,14 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "analysis"))
 import reconcile as rc  # noqa: E402
+import rules_v2 as r2  # noqa: E402
 import results_blue_shield as rb  # noqa: E402
 
 MONTHLY = rc.TIC_DIR / "bsc_1344_monthly"
 OUT = ROOT / "analysis" / "TIMING_blue_shield.md"
-PRIVATE_OUT = ROOT / "reports" / "private" / "timing_blue_shield_providence.md"
+PRIVATE_OUT = ROOT / "reports" / "private" / "timing_blue_shield_largest_system.md"
+ONSET_OUT = ROOT / "reports" / "private" / "timing_identical_onset.md"
+
 DECEMBER = pd.Timestamp("2026-12-01")
 PRIMARY_FROM = pd.Timestamp("2026-05-01")  # Jan-Apr files were regenerated on 2026-05-14
 AGREE = {"exact", "close"}
@@ -95,10 +98,10 @@ def difference(frame: pd.DataFrame) -> pd.Series:
     return pd.Series({"date-matched": matched, "December": december, "difference": matched - december})
 
 
-def compare(frame: pd.DataFrame) -> dict:
+def compare(frame: pd.DataFrame, cluster: str = "system") -> dict:
     """Agreement both ways on the same pairs, paired system-bootstrap interval, category moves."""
     same = frame[frame["matched_category"].notna()]
-    stats = rb.stat_with_interval(same, difference, "system")
+    stats = rb.stat_with_interval(same, difference, cluster)
     moves = pd.crosstab(same["category"], same["matched_category"])
     return {"pairs": len(same), "dropped": int(frame["matched_category"].isna().sum()),
             "hospitals": same["ccn"].nunique(), "systems": same["system"].nunique(),
@@ -129,6 +132,30 @@ def section(title: str, result: dict) -> list[str]:
             "Pairs by matched month:\n", rb.md_table(months) + "\n"]
 
 
+def identical_onset(primary: pd.DataFrame, by_month: dict[pd.Timestamp, pd.DataFrame]) -> pd.DataFrame:
+    """For pairs 'very different' in December but exact against an earlier file: is December's I an
+    identical amount (one amount on >= 5 codes at one NPI), and in which month did it first appear?"""
+    moved = primary[(primary["category"] == "very different") & (primary["matched_category"] == "exact")]
+    december = by_month[DECEMBER]
+    dec_keys = r2.insurer_flagged(december)
+    rows = []
+    for ccn, group in moved.groupby("ccn"):
+        amounts = set()
+        flagged_pairs = 0
+        for p in group.itertuples(index=False):
+            ins = december[(december["ccn"] == ccn) & (december["code"] == p.code)]
+            hits = {(n, round(float(r), 2)) for n, r in zip(ins["npi"], ins["rate"])
+                    if round(float(r), 2) == round(float(p.i_rate), 2)} & dec_keys
+            flagged_pairs += bool(hits)
+            amounts |= {a for _, a in hits}
+        present = [m.strftime("%Y-%m") for m in sorted(by_month)
+                   if amounts & {a for _, a in r2.insurer_flagged(by_month[m][by_month[m]["ccn"] == ccn])}]
+        rows.append({"ccn": ccn, "system_name": group["system_name"].iloc[0], "pairs": len(group),
+                     "identical amount in December": flagged_pairs, "amount": " | ".join(f"{a:.2f}" for a in sorted(amounts)),
+                     "first month with it": present[0] if present else "", "months with it": ", ".join(present)})
+    return pd.DataFrame(rows)
+
+
 def main() -> None:
     """Run the primary (May-Dec) and separate (Jan-Dec) comparisons."""
     hospital, insurer, rate_type_only = rb.load()
@@ -150,12 +177,20 @@ def main() -> None:
     out += section("Primary: May–Dec 2026 files", compare(primary))
     out += section("Separate: Jan–Dec 2026 files (Jan–Apr regenerated 2026-05-14)", compare(all_months))
     OUT.write_text("\n".join(out))
-    providence = primary[primary["system_name"] == "Providence"]
+    name = pairs["system_name"].value_counts().idxmax()  # the system with the most pairs; named only privately
+    largest = primary[primary["system_name"] == name]
+    largest_all = all_months[all_months["system_name"] == name]
     PRIVATE_OUT.parent.mkdir(parents=True, exist_ok=True)
-    PRIVATE_OUT.write_text("\n".join(["# Timing step 2, Providence (private)\n"]
-                                     + section("Primary: May–Dec 2026 files, Providence", compare(providence))
-                                     + section("Separate: Jan–Dec, Providence",
-                                               compare(all_months[all_months["system_name"] == "Providence"]))))
+    # One system cannot be resampled as a cluster; as in the by-system results, resample its hospitals.
+    PRIVATE_OUT.write_text("\n".join(
+        [f"# Timing step 2, {name} (private)\n",
+         "Intervals resample the system's hospitals (decided 2026-12-30), as in the by-system results.\n"]
+        + section(f"Primary: May–Dec 2026 files, {name}", compare(largest, "ccn"))
+        + section(f"Separate: Jan–Dec, {name}", compare(largest_all, "ccn"))))
+    onset = identical_onset(primary, by_month)
+    ONSET_OUT.write_text("# Very different in December, exact against an earlier file (private, exploratory)\n\n"
+                         + rb.md_table(onset) + "\n")
+    print(onset.to_string(index=False))
     print("\n".join(out))
 
 

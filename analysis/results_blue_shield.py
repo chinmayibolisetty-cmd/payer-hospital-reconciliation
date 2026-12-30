@@ -497,12 +497,30 @@ finding that either side is wrong.
   performance comparison.
 - **Rules v2** were written on a hand-labeled dev half and frozen before being run on the test half.
 - **Single labeler:** one person labeled every pair, after seeing rules v2 on the dev half, so agreement shows
-  consistency with that person's judgement, not independent correctness. A second, blind labeler is labeling
-  20 test pairs; Cohen's kappa is pending.
+  consistency with that person's judgement, not independent correctness. Two checks on 20 blind test rows are
+  pending: agreement with an independent model labeler (Cohen's kappa), and the same labeler's blind relabel
+  after 7 or more days (intra-rater kappa).
+- **Which labels are verifiable from the data and which involve judgment:** insurer_not_price (one insurer
+  amount repeated across unrelated services) and drg_single_rate (one insurer amount listed for both DRG 788
+  and 807) can be checked directly in the insurer's file. hospital_not_price rests on a measurable comparison
+  with the code's statewide median, using a chosen cutoff. uniform_gap (a common ratio across a hospital's
+  services) and unsure involve judgment.
 - **Known limit of rules v2:** an insurer amount repeated on fewer than 5 codes at one NPI is not recognized as
   a non-price amount.
 - **Out-of-sample test** (pre-registered 2026-12-29): frozen rules v2 applied unchanged to each other insurer
   that passes the gate, with a fresh blind-labeled sample.
+
+"""
+
+TIMING_NOTE = """## Timing: date-matched insurer files (exploratory, post-tag)
+
+Each primary pair's hospital rate was re-paired with the Blue Shield 1344 file closest to the hospital file's
+date (May–Dec 2026 files; conditions logged before any file was read; analysis/TIMING_blue_shield.md).
+
+- **Date-matched files raise exact matches from 12 to 69 pairs**, so timing explains many of the small gaps.
+- **76 of the 77 "different" pairs are unchanged**, so the uniform gaps are not explained by 2026 timing.
+- **The overall difference in exact + close is inconclusive:** +4.3 points, 95% CI −9.9 to +29.1.
+- Exploratory, not pre-registered.
 
 """
 
@@ -519,7 +537,7 @@ def public_version(text: str) -> str:
                        "(post-tag; docs/decision_log.md, 2026-12-29)\n\n"
                        "**Agreement without one system:** " + WITHHELD + "\n\n" + aggregate_copy_check(section))
         elif heading.startswith("## 11. Reading these numbers"):
-            out.append(STEP5_NOTE + section)
+            out.append(STEP5_NOTE + TIMING_NOTE + section)
         else:
             out.append(section)
     return "".join(out)

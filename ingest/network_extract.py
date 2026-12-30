@@ -422,21 +422,24 @@ def run_insurer(insurer: str, cap_bytes: int = DOWNLOAD_CAP_BYTES) -> dict:
         for n, result in enumerate(pool.map(extract_one, jobs), 1):
             print(f"[{insurer}] extracted {n}/{len(jobs)}: {result['file_name'][:60]} {result['rows']} rows"
                   f"{' ERROR ' + result['error'] if result['error'] else ''}", flush=True)
-    pooled = {}
+    pooled, missing = {}, {}
     for role in ("primary", "primary (fixed)", "replication"):
         names = selected.loc[selected["role"] == role]
         files = [part_dir / f"{safe_name(n)}__{safe_name(f)[:120]}.parquet"
                  for n, f in zip(names["network"], names["file_name"])]
         frames = [pd.read_parquet(f) for f in files if f.exists()]
+        label = "replication" if role == "replication" else "primary"
+        if len(files):
+            missing[label] = missing.get(label, 0) + sum(not f.exists() for f in files)
         if frames:
-            label = "replication" if role == "replication" else "primary"
             frame = pool_networks(frames)
             frame.to_parquet(TIC_DIR / f"{insurer}_{label}.parquet", index=False)
             pooled[label] = len(frame)
     report = {"insurer": insurer, "networks": [r | {"network": n} for r, n in zip(reports, plan["network"])],
-              "screen_errors": int(errors), "pooled_rows": pooled}
+              "screen_errors": int(errors), "pooled_rows": pooled,
+              "parts_not_extracted": missing}  # selected parts whose extraction failed; incomplete if > 0
     (SCREEN_DIR / insurer / "run_report.json").write_text(json.dumps(report, indent=1, default=str))
-    print(f"[{insurer}] done: {pooled}; screen errors {errors}", flush=True)
+    print(f"[{insurer}] done: {pooled}; screen errors {errors}; parts not extracted {missing}", flush=True)
     return report
 
 
