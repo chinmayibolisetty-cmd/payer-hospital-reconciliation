@@ -34,3 +34,19 @@ def test_side_fields_prefixes_and_counts_rows() -> None:
     rows = pd.DataFrame({"setting": ["outpatient", "outpatient"], "plan_name": ["A", "B"]})
     out = gc.side_fields(rows, ["setting", "plan_name", "missing"], "h_")
     assert out == {"h_rows": 2, "h_setting": "outpatient", "h_plan_name": "A | B", "h_missing": ""}
+
+
+def test_saved_split_is_read_not_recomputed(tmp_path) -> None:
+    saved = pd.DataFrame({"ccn": ["1", "1", "2"], "code": ["a", "b", "a"], "split": ["test", "dev", "dev"]})
+    path = tmp_path / "gold.csv"
+    saved.to_csv(path, index=False)
+    gold = pd.DataFrame({"ccn": ["2", "1", "1"], "code": ["a", "b", "a"]})
+    assert gc.saved_split(gold, path).tolist() == ["dev", "dev", "test"]
+
+
+def test_saved_split_refuses_unknown_pairs(tmp_path) -> None:
+    import pytest
+    path = tmp_path / "gold.csv"
+    pd.DataFrame({"ccn": ["1"], "code": ["a"], "split": ["dev"]}).to_csv(path, index=False)
+    with pytest.raises(ValueError):
+        gc.saved_split(pd.DataFrame({"ccn": ["9"], "code": ["z"]}), path)

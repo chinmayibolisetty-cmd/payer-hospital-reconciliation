@@ -126,14 +126,29 @@ def build() -> pd.DataFrame:
             "i_1341_has_i_rate": bool((cell1341["rate"].round(2) == round(i, 2)).any()),
         })
     gold = pd.DataFrame(records)
-    gold["split"] = split_by_system(gold["system_name"])
+    # The dev/test assignment is fixed by the saved file's split column (logged 2026-12-30); it is drawn
+    # only when no gold file exists yet.
+    gold["split"] = saved_split(gold, OUT) if OUT.exists() else split_by_system(gold["system_name"])
     gold["true_cause"] = ""
     gold["note"] = ""
     return gold.sort_values(["split", "system_name", "ccn", "code"]).reset_index(drop=True)
 
 
+def saved_split(gold: pd.DataFrame, path: Path) -> pd.Series:
+    """The split of each (ccn, code) as recorded in the saved gold file; every pair must be found."""
+    saved = pd.read_csv(path, dtype=str, keep_default_na=False).set_index(["ccn", "code"])["split"]
+    keys = list(zip(gold["ccn"].astype(str), gold["code"].astype(str)))
+    missing = [k for k in keys if k not in saved.index]
+    if missing:
+        raise ValueError(f"{len(missing)} pairs are not in the saved gold file; the split cannot be taken from it")
+    return pd.Series([saved[k] for k in keys], index=gold.index)
+
+
 def main() -> None:
-    """Write analysis/gold_causes.csv and print the split by system."""
+    """Write the gold file once; never overwrite it (it holds the fixed split and the hand labels)."""
+    if OUT.exists():
+        sys.exit(f"{OUT.relative_to(ROOT)} exists: it fixes the dev/test split and holds the hand labels, "
+                 "so it is not overwritten. Move it aside to rebuild.")
     gold = build()
     gold.to_csv(OUT, index=False)
     print(f"wrote {OUT.relative_to(ROOT)}: {len(gold)} pairs")
