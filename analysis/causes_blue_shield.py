@@ -177,17 +177,16 @@ def main() -> None:
            f"Scope: {len(classified)} mismatched pairs (different or very different) of the 254 primary pairs; "
            f"{rate_type} rate-type mismatch cells (routed directly); {len(zombies)} insurer-only cells for the "
            "zombie test.\n"]
-    for label, frame in [("All mismatched pairs", classified),
-                         ("Providence", classified[classified["system_name"] == "Providence"]),
-                         ("Emanate Health", classified[classified["system_name"] == "Emanate Health"])]:
+    # System names come from the untracked targets file (2026-12-30); the breakdown itself is unchanged.
+    groups = [("All mismatched pairs", classified)] + [
+        (name, classified[classified["system_name"] == name]) for name in rb.targets()["cause_breakdown_systems"]]
+    for label, frame in groups:
         out.append(f"## {label} (n = {len(frame)})\n")
         out.append(rb.md_table(breakdown(frame)) + "\n")
     out.append("## Timing, its two tests separately\n")
     escalator = escalator_pairs(cells)
     timing_rows = []
-    for label, frame in [("All mismatched pairs", classified),
-                         ("Providence", classified[classified["system_name"] == "Providence"]),
-                         ("Emanate Health", classified[classified["system_name"] == "Emanate Health"])]:
+    for label, frame in groups:
         timing_rows.append({"group": label, "n": len(frame),
                             "hospital file > 6 months from insurer file": int(frame["timing: file date"].sum()),
                             "system escalator pattern": int(frame["timing: system escalator"].sum()),

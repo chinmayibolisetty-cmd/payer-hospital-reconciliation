@@ -67,7 +67,7 @@ def side_fields(rows: pd.DataFrame, fields: list[str], prefix: str) -> dict:
 def split_by_system(systems: pd.Series, seed: int = SPLIT_SEED) -> pd.Series:
     """dev/test labels, half of each system's pairs in each; odd leftovers alternate across systems.
 
-    Stratifying by system keeps one large system (Providence) from landing mostly in one half.
+    Stratifying by system keeps one large system from landing mostly in one half.
     """
     rng = np.random.default_rng(seed)
     labels = pd.Series("", index=systems.index)

@@ -33,6 +33,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "reports" / "private" / "RESULTS_blue_shield.md"
 # Tracked, aggregate-only version (my decision 2026-12-29): no system or hospital names, no CCNs.
 PUBLIC_OUT = ROOT / "analysis" / "RESULTS_blue_shield.md"
+# Names used as analysis targets live in an untracked file (decided 2026-12-30), not in tracked code.
+TARGETS = ROOT / "reports" / "private" / "targets.json"
 WITHHELD = ("Withheld from the public repository until the notice period ends (decided 2026-12-29); "
             "kept in reports/private/RESULTS_blue_shield.md.")
 REPS = 2000  # PLAN.md 7.3 / decision 14: 2,000 replicates, percentile intervals
@@ -461,6 +463,15 @@ def check_row(name: str, description: str, cells: pd.DataFrame, reps: int = REPS
             "flag": f"small (n < {SMALL_GROUP})" if len(both) < SMALL_GROUP else ""}
 
 
+def targets() -> dict:
+    """Analysis targets (system names) from reports/private/targets.json."""
+    import json
+    if not TARGETS.exists():
+        raise FileNotFoundError(f"{TARGETS} is missing: it holds the system names used as analysis targets "
+                                "(untracked; see docs/decision_log.md, 2026-12-30)")
+    return json.loads(TARGETS.read_text())
+
+
 def split_sections(text: str) -> list[str]:
     """Markdown split before every heading line, headings kept with their bodies."""
     parts, current = [], []
@@ -532,7 +543,7 @@ def public_version(text: str) -> str:
         heading = section.splitlines()[0]
         if heading.startswith("## 6. By hospital system"):
             out.append(heading + "\n\n" + WITHHELD + " Descriptive only, never a ranking.\n\n")
-        elif "without Providence" in heading:
+        elif heading.startswith("### Exploratory, not pre-registered: without "):
             out.append("### Exploratory, not pre-registered: agreement without one system, and a copy check "
                        "(post-tag; docs/decision_log.md, 2026-12-29)\n\n"
                        "**Agreement without one system:** " + WITHHELD + "\n\n" + aggregate_copy_check(section))
@@ -616,7 +627,8 @@ def main() -> None:
     r1_row = check_row("R1", "1341 HMO network vs. hospital HMO rows (replication, never pooled)", r1_cells)
 
     # ------------------------------------------------------------ exploratory (post-tag)
-    no_providence = exploratory_without("Providence", hospital, insurer, rate_type_only)
+    largest = targets()["largest_system"]
+    no_largest = exploratory_without(largest, hospital, insurer, rate_type_only)
     s4_hospitals = set(scored(check_cells_by_name["S4 tighter"])["ccn"])
     s4_h, _, _ = load(window=6)
     copies = copy_check(all_payer_rows(), s4_h, insurer, s4_hospitals)
@@ -699,18 +711,18 @@ def main() -> None:
                "model with ownership coded nonprofit vs. for-profit, because no government-owned hospital has a pair. "
                "Not part of the headline.\n")
     out.append(model_text(exploratory, "Exploratory primary model (nonprofit vs. for-profit)") + "\n")
-    out.append("### Exploratory, not pre-registered: without Providence, and a copy check (post-tag; docs/decision_log.md, 2026-12-29)\n")
-    np_agree, np_base = no_providence["agreement"], no_providence["baseline"]
-    out.append(f"**Primary agreement without Providence** (all {no_providence['hospitals removed']} Providence hospitals in the "
-               f"200-hospital sample removed from both sides; {no_providence['removed with pairs']} of them had scored pairs). Not part of the headline.\n")
+    out.append(f"### Exploratory, not pre-registered: without {largest}, and a copy check (post-tag; docs/decision_log.md, 2026-12-29)\n")
+    np_agree, np_base = no_largest["agreement"], no_largest["baseline"]
+    out.append(f"**Primary agreement without {largest}** (all {no_largest['hospitals removed']} {largest} hospitals in the "
+               f"200-hospital sample removed from both sides; {no_largest['removed with pairs']} of them had scored pairs). Not part of the headline.\n")
     out.append(md_table(pd.DataFrame([
-        ("Pairs scored", f"{no_providence['pairs']} ({no_providence['hospitals']} hospitals, {no_providence['systems']} systems)", ""),
+        ("Pairs scored", f"{no_largest['pairs']} ({no_largest['hospitals']} hospitals, {no_largest['systems']} systems)", ""),
         ("Agreement (exact + close)", pct(np_agree["value"]), interval(np_agree["low"], np_agree["high"])),
-        ("Chance baseline (200 shuffles, same rule, without Providence)", pct(np_base.mean()),
+        (f"Chance baseline (200 shuffles, same rule, without {largest})", pct(np_base.mean()),
          f"95% range {interval(np_base.quantile(0.025), np_base.quantile(0.975))}"),
         ("Agreement above chance", f"{100 * (np_agree['value'] - np_base.mean()):.1f} points", ""),
     ], columns=["Measure", "Value", "95% CI"])) + "\n")
-    out.append(md_table(share_rows(no_providence["categories"], "category")) + "\n")
+    out.append(md_table(share_rows(no_largest["categories"], "category")) + "\n")
     out.append(f"**Copy check, S4 6-month group** ({len(s4_hospitals)} hospitals whose file is within 6 months of "
                "2026-12-01; counts only). For each hospital: codes where its Blue Shield (primary-matched) rate equals "
                "a 1344 rate to the cent, and how many of those identical values the same file also posts for another "
